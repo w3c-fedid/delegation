@@ -44,8 +44,9 @@ https://github.com/user-attachments/assets/5de77f33-66fa-4d36-9e60-793aeebe7b85
 Architecturally, here is more or less what we are proposing.  We'll break down this diagram into the following sections:
 
 * The Verifier API
+* Formats
 * The Issuer API
-  * The VC Issuance endpoint
+  * The Issuance endpoint
 * The Browser as a holder
 
 ```mermaid
@@ -57,8 +58,9 @@ sequenceDiagram
     browser<<->>issuer: Vanilla FedCM, creates an account chooser
     browser->>browser: User selects account, choosing to Sign-in
     browser->>browser: Generate ephemeral key pair
-    browser->>issuer: Issue me an SD-JWT bound to public key
+    browser->>issuer: Issue me a userinfo token for this account, signed with the key
     issuer->>browser: Here
+    browser->>browser: Verify the token
     browser->>browser: Selectively disclose "sub" and "name"
     browser->>browser: Bind "aud" and "nonce" with private key
     browser->>browser: Throw away private key
@@ -80,16 +82,33 @@ To do so, it has to support a specific token format (e.g. SD-JWTs, MDocs and BBS
 
 For the sake of simplicity, let me start by anchoring on [SD-JWTs](https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-14.html) and OIDC’s [standard claims](https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims), because that’s what’s most comparable to OIDC’s Id Tokens (which uses [JWT’s](https://en.wikipedia.org/wiki/JSON_Web_Token) \+ [standard claims](https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims), making the only delta the introduction of SD \- selective disclosures \- and KB to JWTs). 
 
-The verifier doesn't need a new parameter to ask for an `SD-JWT+KB` (rather than a traditional `idtoken` JWT). Instead, it picks the `configURL` of an issuer's config file that uses the `vc_issuance_endpoint` (see below how the issuer opts-in):
+The verifier asks for an `SD-JWT+KB` (rather than a traditional `idtoken` JWT) by picking the `configURL` of an issuer whose config file has a `vc_issuance_endpoint` (see below how the issuer opts-in), and by passing a `nonce` that the browser binds the token to:
 
 ```javascript
 const {token} = await navigator.credentials.get({
   identity: {
      mode: "active",
      providers: [{
-       fields: ["email"], // I only need the user's email
+       fields: ["name", "picture"], // selectively disclosed
        nonce: "5678",
-       configURL: "https://idp.example/vc.json",
+       configURL: "https://issuer.example/config.json",
+     }]
+  }
+});
+```
+
+The `nonce` is per provider, and is never sent to the issuer: only the browser reads it, to bind the token to the verifier.
+
+What the token vouches for is its **format** (see [Formats](#formats) below). The verifier doesn't need to say which format it wants: the browser uses the format that the issuer lists in its config file (or the first one, if it lists more than one). The verifier can also pin a format, and issuers that don't issue it are skipped:
+
+```javascript
+const {token} = await navigator.credentials.get({
+  identity: {
+     providers: [{
+       format: "userinfo-verification-token", // I want a userinfo token
+       fields: ["name", "picture"],
+       nonce: "5678",
+       configURL: "https://issuer.example/config.json",
      }]
   }
 });
@@ -110,10 +129,10 @@ First, the verifier gets an Issuer-signed JWT like it normally would for idtoken
 {
   // Tells the verifier how to verify the issuer's signature
   "alg" "ES256",
-  // Tells the verifier where to find the issuer's public key
-  "jku": "https://issuer.example/jku.json"
-  // Tells the verifier that this is an SD-JWT
-  "typ": "sd-jwt",
+  // Tells the verifier which key in the issuer's JWKS signed it
+  "kid": "2026-01",
+  // Tells the verifier which format this is (see Formats below)
+  "typ": "userinfo+jwt",
 }
 
 // Jwt Payload
@@ -205,6 +224,29 @@ The `aud` and `nonce` fields allow the verifier to know that the SD-JWT+KB is ad
 
 The verifier also verifies that the signature matches the public key that was provided by the Issuer-signed JWT, so that it can’t be forged by anyone but the holder that the issuer trusted with this specific Issuer-signed JWT.
 
+## Formats
+
+A token's **format** says what kind of token it is. The verifier can ask for a format with `format`, the issuer lists the formats that it issues with `formats`, and each format has a JWT `typ`, which is how the browser and the verifier tell which format a token is.
+
+This proposal defines one format:
+
+| `format` | `typ` | Vouches for | Authority |
+| :---- | :---- | :---- | :---- |
+| `userinfo-verification-token` | `userinfo+jwt` | profile claims, e.g. a name, a picture or an email address | the issuer itself |
+
+A `userinfo-verification-token` is what earlier versions of this proposal called the SD-JWT: its claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and their authority is the issuer itself. So the verifier has to trust the issuer, which it does by naming it with the `configURL`.
+
+Formats are separate from `fields`. A format decides what kind of token the verifier gets, and `fields` decides which selectively disclosable claims the browser discloses in it.
+
+Other specifications can define other formats. Each one says:
+
+* its name and its `typ`;
+* what the browser sends as the `account_id` in the issuance request (see below);
+* any member that the accounts endpoint returns for it; and
+* any check, beyond the issuer's signature, that the browser and the verifier run to know that the issuer is an authority for what the token says.
+
+For example, the [IdP Registration API](https://github.com/w3c-fedid/idp-registration), which builds on this proposal, defines a `handle-verification-token`, which vouches for a handle like `@alice.example`, and whose authority is whoever the handle names, which the browser and the verifier find by resolving the handle.
+
 ## The Issuer API
 
 In order to hand to the verifier what it needs, the browser coordinates with a cooperative issuer (as it normally would for baseline FedCM).
@@ -215,57 +257,70 @@ The `id_assertion_endpoint` reveals to the IdP who the RP is (e.g. through the C
 
 ### The VC Issuance endpoint
 
-To avoid revealing to the IdP who the Rp is, we introduce an entirely new HTTP endpoint, say `vc_issuance_endpoint` (which is mostly like the `id_assertion_endpoint` except for the fact that it doesn’t tell to the Issuer who the RP is) which the IdP can opt-in to by using it in its config file in place of the `id_assertion_endpoint`:
+To avoid revealing to the IdP who the Rp is, we introduce an entirely new HTTP endpoint, say `vc_issuance_endpoint` (which is mostly like the `id_assertion_endpoint` except for the fact that it doesn’t tell to the Issuer who the RP is), which the IdP opts-in to by listing it in its config file, together with the formats that it issues and where its public keys are:
 
 ```javascript
 // IdP's Config File
 {
   // usual endpoints
   "accounts_endpoint":  "...",
+  "login_url":  "...",
 
   // newly introduced vc_issuance_endpoint, used
   // instead of the id_assertion_endpoint
   "vc_issuance_endpoint":  "...",
+
+  // the formats that this issuer issues, in order of preference
+  "formats": ["userinfo-verification-token"],
+
+  // where verifiers find the issuer's public keys
+  "jwks_uri": "...",
 }
 ```
 
-The `vc_issuance_endpoint` is mutually exclusive with the `id_assertion_endpoint`: a config file has one or the other. If a config file has both, the `vc_issuance_endpoint` is used.
+The accounts endpoint is the same as in vanilla FedCM:
 
-With this information in the configURL from a cooperating IdP, when the browser arrives at the end of the flow, it notes that the config file has a `vc_issuance_endpoint`, informing it that it should hit the `vc_issuance_endpoint`, rather than the `id_assertion_endpoint`.
+```javascript
+{
+  "accounts": [{
+    "id": "1234",
+    "name": "Alice Doe",
+    "email": "alice@example.com",
+    "picture": "https://issuer.example/alice.jpg"
+  }]
+}
+```
 
-The browser releases only two things to the `vc_issuance_endpoint`:
+When the user picks an account, the browser sends the `vc_issuance_endpoint` a request modeled on the token request of the [Email Verification Protocol](https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html): a JSON body, signed with [HTTP Message Signatures](https://www.rfc-editor.org/rfc/rfc9421) using a newly constructed key pair, whose public key is in the `Signature-Key` header. The browser releases only two things in the body:
 
-1) First, `account_id` that was selected and  
-2) Second, `holder_key`, a newly constructed public key of a public/private key pair, as a JWK  
+| Parameter name | Description |
+| :---- | :---- |
+| `format` | The format that the browser wants. |
+| `account_id` | Identifies the account the user picked. For a `userinfo-verification-token`, it is the account's `id`. Other formats can use another member of the account. |
 
-| Parameter name | New? | Description |
-| :---- | :---- | :---- |
-| `account_id` | unchanged | unique ID of the signing in user. |
-| `holder_key` | **new** | A JWK, containing a public key generated by the browser to which the IDP will issue the VC. This public key is part of the issuer-signed VC payload. |
-
-When the `vc_issuance_endpoint` gets this, it constructs an SD-JWT to return to the browser (by either returning a `token` or using the Continuation API).
+Notably, `fields` isn't sent: the issuer returns every claim it can as a selective disclosure, and the browser chooses which ones to disclose.
 
 Here is an example of what that request looks like:
 
 ```
-:method: POST
-:authority: issuer.example
-:scheme: https
-:path: /issue
-content-length: 225
-accept: application/json
-content-type: application/x-www-form-urlencoded
-origin: null
-sec-fetch-site: none
-sec-fetch-mode: no-cors
-sec-fetch-dest: webidentity
-user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36
-accept-encoding: gzip, deflate, br, zstd
-accept-language: en-US,en;q=0.9
-cookie: [3333 bytes were stripped]
+POST /issue HTTP/1.1
+Host: issuer.example
+Origin: null
+Accept: application/json
+Content-Type: application/json
+Sec-Fetch-Dest: webidentity
+Cookie: [3333 bytes were stripped]
+Content-Digest: sha-256=:...:
+Signature-Input: sig=("@method" "@authority" "@path" "content-digest" "signature-key");created=1792620000
+Signature: sig=:MEQCIHd8Y8qYKm5e3dV8y...:
+Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="...";alg="ES256"
+
+{"format": "userinfo-verification-token", "account_id": "1234"}
 ```
 
 You’ll note that nowhere in this request (headers or body) does the browser tell the issuer who the verifier is.
+
+The issuer verifies the signature, checks that the cookies belong to a user who owns that account, and returns `{"issuance_token": "..."}` (or uses the Continuation API with `continue_on`, or returns an `error`). It puts the public key from `Signature-Key` in the token's `cnf` claim, and the user's claims as selective disclosures.
 
 Here is an example of what the end result might look like:
 
@@ -275,7 +330,15 @@ eyJ0eXAiOiJzZCtqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpZCI6IjEyMzQiLCJfc2QiOlsiNnBob0Q1TUJ
 
 ## The Browser as a Holder
 
-When the browser gets this token, it goes over the [Fields](https://github.com/w3c-fedid/custom-requests/issues/4) that were requested and only releases the disclosures that were (a) requested by the verifier and (b) acknowledged by the user. 
+When the browser gets this token, it first **verifies** it:
+
+1. It checks that the token's `typ` is the `typ` of the format it asked for. That's how it tells a `userinfo+jwt` from a token of another format: a token is only ever accepted as the format that was requested.
+2. It checks that `cnf` is the public key it generated.
+3. It checks the issuer's signature, with the keys at the issuer's `jwks_uri`, and runs any other check that the format defines.
+
+If the token fails verification, the browser doesn't give it to the verifier. The verifier still verifies the token itself, without relying on the browser.
+
+Then, it goes over the [Fields](https://github.com/w3c-fedid/custom-requests/issues/4) that were requested and only releases the disclosures that were (a) requested by the verifier and (b) acknowledged by the user. 
 
 The browser, in possession of the SD-JWT, returns back to the Verifier the `<Issuer-signed JWT>` and the disclosure specifically for the specific fields and the KB:
 
@@ -314,9 +377,9 @@ Here is what this could look like:
 // Stores it in the browser
 await navigator.credentials.create({
   identity: {
-    // uses the vc_issuance_endpoint defined in vc.json to
-    // issue a vc+sd-jwt ahead of a presentation request.
-    configURL:"https://issuer.example/vc.json",
+    // uses the vc_issuance_endpoint defined in config.json to
+    // issue a token ahead of a presentation request.
+    configURL:"https://issuer.example/config.json",
   }
 });
 ```
@@ -325,9 +388,9 @@ When RPs ask for the SD-JWT+KB, the browser can use the tokens that were issued 
 
 ## Relationship with related APIs
 
-### Registration, Passive mode, Lightweight and Multi-IdP
+### Passive mode, Lightweight and Multi-IdP
 
-The intent here is that this proposal would seemingly  integrate with other parts of FedCM, most importantly the [Continuation API](https://github.com/w3c-fedid/custom-requests), [IdP Registration API](https://github.com/w3c-fedid/idp-registration), [Passive Mode](https://github.com/w3c-fedid/active-mode) and the [Multi-IDP API](https://github.com/w3c-fedid/multi-idp).  
+The intent here is that this proposal would seemingly  integrate with other parts of FedCM, most importantly the [Continuation API](https://github.com/w3c-fedid/custom-requests), [Passive Mode](https://github.com/w3c-fedid/active-mode) and the [Multi-IDP API](https://github.com/w3c-fedid/multi-idp).  
 
 For example, if the Issuer wanted to get permission from the user dynamically with their own words (e.g. confirming trust in the holder) using HTML/CSS/JS they could use the [Continuation API](https://github.com/w3c-fedid/custom-requests/issues/1) before IdentityProvider.resolve() with a token.
 
@@ -348,15 +411,11 @@ navigator.login.setStatus("logged-in", {
   }]
 });
 
-// Asks the user to register itself as an Issuer
-// More information at: https://github.com/w3c-fedid/idp-registration
-IdentityCredential.register("https://issuer.com/vc.json");
-
 // Issues a User Info VC to the browser's holder
 // More information at: https://github.com/fedidcg/LightweightFedCM/issues/56#issuecomment-2542120956
 navigator.credentials.create({
   identity: {
-    configUrl: "https://issuer.com/vc.json",
+    configUrl: "https://issuer.com/config.json",
   }
 });
 ```
@@ -371,8 +430,9 @@ const {token} = await navigator.credentials.get({
   identity: {
      mediation: "conditional",
      providers: [{
-       type: "any", // accepts User Info VCs from anyone
-       fields: ["email"], // I just need the user's verified email address
+       configURL: "https://issuer.com/config.json",
+       fields: ["email"], // I just need the user's email address
+       nonce: "5678",
      }]
   }
 });
@@ -411,6 +471,18 @@ Can I play with this? Yes, instructions [here](https://github.com/w3c-fedid/dele
 # Open Questions
 
 This problem has a lot of design choices that we are still trying to understand. Here are a few open questions:
+
+## How are userinfo verification tokens trusted?
+
+For a `userinfo-verification-token`, the authority is the issuer itself, so the verifier has to trust the issuer, which it does by naming it with the `configURL`. Other APIs that build on this one without a `configURL` would need another trust anchor, e.g. a list of issuers that the verifier accepts, a federation operator's list of issuers, or a trust list. We still need to figure out how that works.
+
+## Which errors does the issuance endpoint return?
+
+For now, the issuance endpoint uses FedCM's `error` and `continue_on`. EVP has its own error codes (e.g. `invalid_request`, `authentication_required`). We might want to reconcile the two, so that an issuer that supports both returns the same errors.
+
+## How are algorithms negotiated?
+
+The issuer lists `signing_alg_values_supported` in its metadata, as in EVP, but we haven't figured out how the browser and the issuer agree on the algorithms of the browser's key and of the token.
 
 ## Should we use ZKPs?
 
