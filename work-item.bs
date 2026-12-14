@@ -228,14 +228,11 @@ The <dfn>userinfo format</dfn> is the [=format=] whose:
     selectively disclosable ([[#vc-issuance-endpoint-section]]); and
 * [=format/authority check=] is empty: the [=issuer=] is the authority for its own claims.
 
-Because the [=issuer=] is the authority for the claims of a [=delegated credential=] of the [=userinfo format=], the
-[=RP=] has to trust the [=issuer=]. It does so by naming it with the
+The [=issuer=]'s signature only vouches for what the [=issuer=] claims: an [=RP=] that receives a
+[=delegated credential=] of the [=userinfo format=] learns what `iss` says about the user, and
+decides what to do with it. So the [=RP=] doesn't need to name the [=issuer=] for the credential to
+be meaningful, and specifications that build on this one can let an [=RP=] request one without a
 {{IdentityProviderConfig/configURL}}.
-
-Issue: Specifications that build on this one could let an [=RP=] request a
-[=delegated credential=] of the [=userinfo format=] without naming the [=issuer=], for example from any issuer that the
-user registered with [[IDP-REGISTRATION]]. How is trust established then? Options include a list of
-issuers that the [=RP=] accepts, a federation operator's list of issuers, or a trust list.
 
 <!-- ============================================================ -->
 # Issuers # {#issuers}

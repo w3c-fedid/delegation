@@ -234,7 +234,7 @@ This proposal defines one format:
 | :---- | :---- | :---- |
 | `userinfo+jwt` | profile claims, e.g. a name, a picture or an email address | the issuer itself |
 
-A `userinfo+jwt` is what earlier versions of this proposal called the SD-JWT: its claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and their authority is the issuer itself. So the verifier has to trust the issuer, which it does by naming it with the `configURL`.
+A `userinfo+jwt` is what earlier versions of this proposal called the SD-JWT: its claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and their authority is the issuer itself. The issuer's signature only vouches for what the issuer claims, so the verifier learns what `iss` says about the user, and decides what to do with it.
 
 Formats are separate from `fields`. A format decides what kind of token the verifier gets, and `fields` decides which selectively disclosable claims the browser discloses in it.
 
@@ -471,10 +471,6 @@ Can I play with this? Yes, instructions [here](https://github.com/w3c-fedid/dele
 # Open Questions
 
 This problem has a lot of design choices that we are still trying to understand. Here are a few open questions:
-
-## How are userinfo verification tokens trusted?
-
-For a `userinfo+jwt`, the authority is the issuer itself, so the verifier has to trust the issuer, which it does by naming it with the `configURL`. Other APIs that build on this one without a `configURL` would need another trust anchor, e.g. a list of issuers that the verifier accepts, a federation operator's list of issuers, or a trust list. We still need to figure out how that works.
 
 ## Which errors does the issuance endpoint return?
 
