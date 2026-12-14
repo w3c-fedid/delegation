@@ -105,7 +105,7 @@ What the token vouches for is its **format** (see [Formats](#formats) below). Th
 const {token} = await navigator.credentials.get({
   identity: {
      providers: [{
-       format: "userinfo-verification-token", // I want a userinfo token
+       format: "userinfo+jwt", // I want a userinfo token
        fields: ["name", "picture"],
        nonce: "5678",
        configURL: "https://issuer.example/config.json",
@@ -226,26 +226,26 @@ The verifier also verifies that the signature matches the public key that was pr
 
 ## Formats
 
-A token's **format** says what kind of token it is. The verifier can ask for a format with `format`, the issuer lists the formats that it issues with `formats`, and each format has a JWT `typ`, which is how the browser and the verifier tell which format a token is.
+A token's **format** says what kind of token it is. The verifier can ask for a format with `format`, the issuer lists the formats that it issues with `formats`, and a format's value is the JWT `typ` of its tokens, which is how the browser and the verifier tell which format a token is.
 
 This proposal defines one format:
 
-| `format` | `typ` | Vouches for | Authority |
-| :---- | :---- | :---- | :---- |
-| `userinfo-verification-token` | `userinfo+jwt` | profile claims, e.g. a name, a picture or an email address | the issuer itself |
+| `format` | Vouches for | Authority |
+| :---- | :---- | :---- |
+| `userinfo+jwt` | profile claims, e.g. a name, a picture or an email address | the issuer itself |
 
-A `userinfo-verification-token` is what earlier versions of this proposal called the SD-JWT: its claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and their authority is the issuer itself. So the verifier has to trust the issuer, which it does by naming it with the `configURL`.
+A `userinfo+jwt` is what earlier versions of this proposal called the SD-JWT: its claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and their authority is the issuer itself. So the verifier has to trust the issuer, which it does by naming it with the `configURL`.
 
 Formats are separate from `fields`. A format decides what kind of token the verifier gets, and `fields` decides which selectively disclosable claims the browser discloses in it.
 
 Other specifications can define other formats. Each one says:
 
-* its name and its `typ`;
+* its `typ`, which is also its name;
 * what the browser sends as the `account_id` in the issuance request (see below);
 * any member that the accounts endpoint returns for it; and
 * any check, beyond the issuer's signature, that the browser and the verifier run to know that the issuer is an authority for what the token says.
 
-For example, the [IdP Registration API](https://github.com/w3c-fedid/idp-registration), which builds on this proposal, defines a `handle-verification-token`, which vouches for a handle like `@alice.example`, and whose authority is whoever the handle names, which the browser and the verifier find by resolving the handle.
+For example, the [IdP Registration API](https://github.com/w3c-fedid/idp-registration), which builds on this proposal, defines an `hvt+jwt` format, which vouches for a handle like `@alice.example`, and whose authority is whoever the handle names, which the browser and the verifier find by resolving the handle.
 
 ## The Issuer API
 
@@ -271,7 +271,7 @@ To avoid revealing to the IdP who the Rp is, we introduce an entirely new HTTP e
   "vc_issuance_endpoint":  "...",
 
   // the formats that this issuer issues, in order of preference
-  "formats": ["userinfo-verification-token"],
+  "formats": ["userinfo+jwt"],
 
   // where verifiers find the issuer's public keys
   "jwks_uri": "...",
@@ -296,7 +296,7 @@ When the user picks an account, the browser sends the `vc_issuance_endpoint` a r
 | Parameter name | Description |
 | :---- | :---- |
 | `format` | The format that the browser wants. |
-| `account_id` | Identifies the account the user picked. For a `userinfo-verification-token`, it is the account's `id`. Other formats can use another member of the account. |
+| `account_id` | Identifies the account the user picked. For `userinfo+jwt`, it is the account's `id`. Other formats can use another member of the account. |
 
 Notably, `fields` isn't sent: the issuer returns every claim it can as a selective disclosure, and the browser chooses which ones to disclose.
 
@@ -315,12 +315,12 @@ Signature-Input: sig=("@method" "@authority" "@path" "content-digest" "signature
 Signature: sig=:MEQCIHd8Y8qYKm5e3dV8y...:
 Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="...";alg="ES256"
 
-{"format": "userinfo-verification-token", "account_id": "1234"}
+{"format": "userinfo+jwt", "account_id": "1234"}
 ```
 
 You’ll note that nowhere in this request (headers or body) does the browser tell the issuer who the verifier is.
 
-The issuer verifies the signature, checks that the cookies belong to a user who owns that account, and returns `{"issuance_token": "..."}` (or uses the Continuation API with `continue_on`, or returns an `error`). It puts the public key from `Signature-Key` in the token's `cnf` claim, and the user's claims as selective disclosures.
+The issuer verifies the signature, checks that the cookies belong to a user who owns that account, and returns `{"token": "..."}` (or uses the Continuation API with `continue_on`, or returns an `error`). It puts the public key from `Signature-Key` in the token's `cnf` claim, and the user's claims as selective disclosures.
 
 Here is an example of what the end result might look like:
 
@@ -332,7 +332,7 @@ eyJ0eXAiOiJzZCtqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpZCI6IjEyMzQiLCJfc2QiOlsiNnBob0Q1TUJ
 
 When the browser gets this token, it first **verifies** it:
 
-1. It checks that the token's `typ` is the `typ` of the format it asked for. That's how it tells a `userinfo+jwt` from a token of another format: a token is only ever accepted as the format that was requested.
+1. It checks that the token's `typ` is the format it asked for. That's how it tells a `userinfo+jwt` from a token of another format: a token is only ever accepted as the format that was requested.
 2. It checks that `cnf` is the public key it generated.
 3. It checks the issuer's signature, with the keys at the issuer's `jwks_uri`, and runs any other check that the format defines.
 
@@ -474,7 +474,7 @@ This problem has a lot of design choices that we are still trying to understand.
 
 ## How are userinfo verification tokens trusted?
 
-For a `userinfo-verification-token`, the authority is the issuer itself, so the verifier has to trust the issuer, which it does by naming it with the `configURL`. Other APIs that build on this one without a `configURL` would need another trust anchor, e.g. a list of issuers that the verifier accepts, a federation operator's list of issuers, or a trust list. We still need to figure out how that works.
+For a `userinfo+jwt`, the authority is the issuer itself, so the verifier has to trust the issuer, which it does by naming it with the `configURL`. Other APIs that build on this one without a `configURL` would need another trust anchor, e.g. a list of issuers that the verifier accepts, a federation operator's list of issuers, or a trust list. We still need to figure out how that works.
 
 ## Which errors does the issuance endpoint return?
 

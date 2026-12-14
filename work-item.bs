@@ -29,6 +29,13 @@ Text Macro: IDP Identity Provider
         "status": "Internet-Draft",
         "publisher": "IETF"
     },
+    "EVP": {
+        "title": "Email Verification Protocol",
+        "href": "https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html",
+        "authors": ["Dick Hardt", "Sam Goto"],
+        "status": "Internet-Draft",
+        "publisher": "IETF"
+    },
     "IDP-REGISTRATION": {
         "title": "IdP Registration API",
         "href": "https://w3c-fedid.github.io/idp-registration/",
@@ -120,14 +127,17 @@ of Verifiable Credentials:
     and the key binding.
 
 An [=IDP=] opts in by using a [=VC issuance endpoint=] instead of an [=identity assertion
-endpoint=] in its [=config file=]:
+endpoint=] in its [=config file=], and by listing the [=formats=] it issues and where its public
+keys are:
 
 <div class="example" id="example-config">
 ```json
 {
   "accounts_endpoint": "/accounts",
   "login_url": "/login",
-  "vc_issuance_endpoint": "/issue"
+  "vc_issuance_endpoint": "/issue",
+  "formats": ["userinfo+jwt"],
+  "jwks_uri": "/jwks.json"
 }
 ```
 </div>
@@ -152,11 +162,12 @@ const {token} = await navigator.credentials.get({
 The flow is the same as in [[FEDCM]] until the user selects an account. Then:
 
 1. The user agent generates an ephemeral key pair, the [=holder key=].
-1. The user agent sends the selected account's ID and the public [=holder key=] to the
-    [=VC issuance endpoint=], with the user's cookies but without anything that identifies the
-    [=RP=].
-1. The issuer returns an SD-JWT bound to the public [=holder key=], with the user's claims as
-    selective disclosures.
+1. The user agent sends the selected account's ID and the [=format=] it wants to the
+    [=VC issuance endpoint=], signed with the [=holder key=], with the user's cookies but without
+    anything that identifies the [=RP=].
+1. The issuer returns an SD-JWT of that [=format=], bound to the public [=holder key=], with the
+    user's claims as selective disclosures.
+1. The user agent [=verify an issued credential|verifies=] it.
 1. The user agent keeps only the disclosures that the [=RP=] asked for and the user agreed to
     share, and signs a key binding JWT with the [=RP=]'s origin as its audience and the [=RP=]'s
     nonce. Then it discards the private [=holder key=].
@@ -178,6 +189,55 @@ A change to an algorithm or definition in another specification.
 </div>
 
 <!-- ============================================================ -->
+# Formats # {#formats}
+<!-- ============================================================ -->
+
+A <dfn>format</dfn> is a kind of [=delegated credential=]. An [=RP=] can ask for a [=format=] with
+{{IdentityProviderRequestOptions/format}}, and an [=issuer=] lists the [=formats=] it issues in
+its {{IdentityProviderAPIConfig/formats}}. Each [=format=] defines:
+
+* its <dfn for=format>type</dfn>, a [=string=] such as "`userinfo+jwt`", which is both what
+    [=RPs=] pass as {{IdentityProviderRequestOptions/format}} and [=issuers=] list in
+    {{IdentityProviderAPIConfig/formats}}, and the `typ` header of the Issuer-signed JWT, which is
+    how the user agent and the [=RP=] tell which [=format=] a [=delegated credential=] is;
+* its <dfn for=format>account ID member</dfn>: the {{IdentityProviderAccount}} member whose value
+    the user agent sends as the `account_id` of the request to the [=VC issuance endpoint=];
+* the claims of its Issuer-signed JWT; and
+* its <dfn for=format>authority check</dfn>: the steps that the user agent and the [=RP=] run,
+    in addition to verifying the [=issuer=]'s signature, to check that the [=issuer=] is an
+    authority for the claims. It can be empty.
+
+The user agent only supports the [=formats=] that it knows. This specification defines one,
+the [=userinfo format=]. Other specifications can define others.
+
+<div class="example" id="example-other-format">
+A specification could define a [=format=] that vouches for an identifier whose authority isn't the
+[=issuer=], such as a handle or an email address. Its [=format/account ID member=] would be the
+identifier, its claims would have the identifier in the clear, and its [=format/authority check=]
+would resolve the identifier to find which [=issuer=] is authorized to vouch for it, and compare
+that with `iss`.
+</div>
+
+## The userinfo format ## {#userinfo}
+
+The <dfn>userinfo format</dfn> is the [=format=] whose:
+
+* [=format/type=] is "`userinfo+jwt`";
+* [=format/account ID member=] is {{IdentityProviderAccount/id}};
+* claims are the user's profile claims, such as `name`, `email`, and `picture`, each of which is
+    selectively disclosable ([[#vc-issuance-endpoint-section]]); and
+* [=format/authority check=] is empty: the [=issuer=] is the authority for its own claims.
+
+Because the [=issuer=] is the authority for the claims of a [=delegated credential=] of the [=userinfo format=], the
+[=RP=] has to trust the [=issuer=]. It does so by naming it with the
+{{IdentityProviderConfig/configURL}}.
+
+Issue: Specifications that build on this one could let an [=RP=] request a
+[=delegated credential=] of the [=userinfo format=] without naming the [=issuer=], for example from any issuer that the
+user registered with [[IDP-REGISTRATION]]. How is trust established then? Options include a list of
+issuers that the [=RP=] accepts, a federation operator's list of issuers, or a trust list.
+
+<!-- ============================================================ -->
 # Issuers # {#issuers}
 <!-- ============================================================ -->
 
@@ -186,12 +246,20 @@ A change to an algorithm or definition in another specification.
 <xmp class="idl">
 partial dictionary IdentityProviderAPIConfig {
   USVString vc_issuance_endpoint;
+  sequence<DOMString> formats;
+  USVString jwks_uri;
 };
 </xmp>
 
 <dl dfn-type="dict-member" dfn-for="IdentityProviderAPIConfig">
     :   <dfn>vc_issuance_endpoint</dfn>
     ::  The URL of the [=issuer=]'s [=VC issuance endpoint=], relative to the [=config file=].
+    :   <dfn>formats</dfn>
+    ::  The [=format/types=] of the [=formats=] that the [=issuer=] issues, in its order of
+        preference. If absent, it is « "`userinfo+jwt`" ».
+    :   <dfn>jwks_uri</dfn>
+    ::  The URL of the [=issuer=]'s JSON Web Key Set [[RFC7517]], relative to the [=config file=],
+        which the user agent and [=RPs=] use to verify its [=delegated credentials=].
 </dl>
 
 The {{IdentityProviderAPIConfig/vc_issuance_endpoint}} and the
@@ -224,17 +292,25 @@ In [=fetch the config file=], after the step that converts the response to an
 ## The VC issuance endpoint ## {#vc-issuance-endpoint-section}
 
 The <dfn>VC issuance endpoint</dfn> is like the [=identity assertion endpoint=], except that it
-doesn't learn who the [=RP=] is. The user agent sends it a `POST` request, with the user's cookies,
-with an opaque `Origin`, and without a referrer. The request body is
-`application/x-www-form-urlencoded` with the following parameters, and nothing else:
+doesn't learn who the [=RP=] is. The request to it is modeled on the token request of [[EVP]]. The
+user agent sends it a `POST` request:
 
-<dl>
-    :   `account_id`
-    ::  The {{IdentityProviderAccount/id}} of the account the user selected, as for the
-        [=identity assertion endpoint=].
-    :   `holder_key`
-    ::  The public [=holder key=], serialized as a JSON Web Key [[RFC7517]].
-</dl>
+* with the user's cookies, with an opaque `Origin`, and without a referrer;
+* with an `application/json` body that has the following members, and nothing else:
+
+    <dl>
+        :   `format`
+        ::  The [=format/type=] of the [=format=] that the user agent wants.
+        :   `account_id`
+        ::  The value of the [=format/account ID member=] of that [=format=] in the account the
+            user selected. For the [=userinfo format=], that is the account's
+            {{IdentityProviderAccount/id}}, as for the [=identity assertion endpoint=].
+    </dl>
+
+* signed with the [=holder key=] using HTTP Message Signatures [[RFC9421]], as in the token request
+    of [[EVP]]: with a `Content-Digest` header, a `Signature-Key` header that carries the public
+    [=holder key=] with the `hwk` scheme, and `Signature-Input` and `Signature` headers that cover
+    `@method`, `@authority`, `@path`, `content-digest`, and `signature-key`.
 
 <div class="example" id="example-vc-issuance-request">
 ```http
@@ -242,13 +318,21 @@ POST /issue HTTP/1.1
 Host: issuer.example
 Origin: null
 Accept: application/json
-Content-Type: application/x-www-form-urlencoded
+Content-Type: application/json
 Sec-Fetch-Dest: webidentity
 Cookie: 0x23223
+Content-Digest: sha-256=:...:
+Signature-Input: sig=("@method" "@authority" "@path" "content-digest" "signature-key");created=1792620000
+Signature: sig=:MEQCIHd8Y8qYKm5e3dV8y...:
+Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="...";alg="ES256"
 
-account_id=123&holder_key=%7B%22kty%22%3A%22EC%22%2C%22crv%22%3A%22P-256%22%2C%22x%22%3A%22...%22%2C%22y%22%3A%22...%22%7D
+{"format": "userinfo+jwt", "account_id": "123"}
 ```
 </div>
+
+The [=issuer=] verifies the HTTP Message Signature and the `Content-Digest` as in [[EVP]], checks
+that `format` is one of its {{IdentityProviderAPIConfig/formats}}, and checks that the cookies
+represent a signed-in user who has the account that `account_id` identifies.
 
 Note: Unlike the request to the [=identity assertion endpoint=], this request doesn't include
 `client_id`, `params`, `fields`, `disclosure_text_shown`, `disclosure_shown_for`, or
@@ -259,13 +343,21 @@ The endpoint responds as the [=identity assertion endpoint=] does, with an
 credential=]. The [=issuer=] can also use {{IdentityAssertionResponse/continue_on}} to show its own
 UI first, as with the [=identity assertion endpoint=], or {{IdentityAssertionResponse/error}}.
 
+Issue: Should the response be [[EVP]]'s (an `issuance_token` member, and error codes such as
+`invalid_request`, `invalid_signature`, and `authentication_required`), so that an [=issuer=] that
+supports both returns the same responses?
+
 A <dfn>delegated credential</dfn> is an SD-JWT [[SD-JWT]], serialized as a [=string=] in the
 compact form `<Issuer-signed JWT>~<Disclosure 1>~...~<Disclosure N>~`, such that:
 
+* The header of the Issuer-signed JWT has a `typ` that is the [=format/type=] of the requested
+    [=format=], a `kid` that identifies the signing key in the [=issuer=]'s JSON Web Key Set, and an
+    `alg` that is not `none`.
 * The Issuer-signed JWT has an `iss` claim identifying the [=issuer=], and SHOULD have `iat` and
     `exp` claims.
-* The Issuer-signed JWT has a `cnf` claim [[RFC7800]] whose `jwk` member is the `holder_key` from
-    the request.
+* The Issuer-signed JWT has a `cnf` claim [[RFC7800]] whose `jwk` member is the public key of the
+    request's `Signature-Key` header.
+* The Issuer-signed JWT has the claims of its [=format=].
 * The Issuer-signed JWT doesn't have `aud` or `nonce` claims. The holder adds those in the key
     binding JWT ([[#presenting]]).
 * Each of the user's claims is a selectively disclosable top-level claim, rather than a claim in
@@ -305,9 +397,6 @@ the requested fields.
 Issue: How are nested claims and array elements handled? How is the taxonomy extended beyond the
 [=list of recognized fields=]?
 
-Issue: How does a [=verifier=] find the [=issuer=]'s public keys? Options include the `jku` header,
-the `jwks_uri` of the [=issuer=]'s metadata, or a well-known location keyed by `iss`.
-
 Issue: Claims that the [=issuer=] puts in the clear, such as a stable `sub`, are revealed to every
 [=RP=]. See [[#privacy]].
 
@@ -318,21 +407,42 @@ Issue: Claims that the [=issuer=] puts in the clear, such as a stable `sub`, are
 ## Requesting a delegated credential ## {#requesting}
 
 An [=RP=] requests a [=delegated credential=] by passing the config URL of a [=delegated config=].
-It doesn't pass a new parameter to choose the credential's format.
+It doesn't need to say which [=format=] it wants: it gets the [=issuer=]'s preferred one. It can
+pin a [=format=] with {{IdentityProviderRequestOptions/format}}.
 
 <xmp class="idl">
 partial dictionary IdentityProviderRequestOptions {
+  DOMString format;
   USVString nonce;
 };
 </xmp>
 
 <dl dfn-type="dict-member" dfn-for="IdentityProviderRequestOptions">
+    :   <dfn>format</dfn>
+    ::  The [=format/type=] of the [=format=] that the [=RP=] wants. If the [=issuer=] doesn't
+        list it in its {{IdentityProviderAPIConfig/formats}}, the provider is skipped.
     :   <dfn>nonce</dfn>
     ::  A challenge from the [=RP=], which the holder puts in the key binding JWT so that the
         [=RP=] can check that the presentation is fresh. It is required when the
         {{IdentityProviderConfig/configURL}} points to a [=delegated config=], and is never sent
         to the [=IDP=].
 </dl>
+
+<div algorithm>
+To <dfn>select a format</dfn> given an {{IdentityProviderRequestOptions}} |provider| and an
+{{IdentityProviderAPIConfig}} |config|, run the following steps. This returns a [=format=] or
+failure.
+
+1. Let |names| be |config|["{{IdentityProviderAPIConfig/formats}}"] if it [=map/exists=], and
+    « "`userinfo+jwt`" » otherwise.
+1. If |provider|["{{IdentityProviderRequestOptions/format}}"] [=map/exists=], set |names| to
+    « |provider|["{{IdentityProviderRequestOptions/format}}"] » if |names| [=list/contains=] it,
+    and to « » otherwise.
+1. [=list/For each=] |name| of |names|: if the user agent supports a [=format=] whose
+    [=format/type=] is |name|, return that [=format=].
+1. Return failure.
+
+</div>
 
 Note: In [[FEDCM]], an [=RP=] passes its nonce in {{IdentityProviderRequestOptions/params}}, which
 is sent to the [=identity assertion endpoint=]. For a [=delegated config=],
@@ -359,9 +469,12 @@ The [=RP=] receives the [=delegated credential=] in {{IdentityCredential/token}}
 in the compact form `<Issuer-signed JWT>~<Disclosure 1>~...~<Disclosure M>~<KB-JWT>` [[SD-JWT]].
 To verify it, the [=RP=]:
 
-1. Verifies the signature of the Issuer-signed JWT with the [=issuer=]'s public key, checks that
-    `iss` is the [=issuer=] it expects (for example, by comparing it with
-    {{IdentityCredential/configURL}}), and checks `exp`.
+1. Checks that the `typ` of the Issuer-signed JWT is the [=format/type=] of a [=format=] it
+    accepts.
+1. Verifies the signature of the Issuer-signed JWT with the [=issuer=]'s public key, from its
+    {{IdentityProviderAPIConfig/jwks_uri}}, checks that `iss` is the [=issuer=] it expects (for
+    example, by comparing it with {{IdentityCredential/configURL}}), and checks `exp`.
+1. Runs the [=format/authority check=] of the [=format=].
 1. For each disclosure, checks that its digest is in the Issuer-signed JWT's `_sd`.
 1. Verifies the signature of the KB-JWT with the key in the Issuer-signed JWT's `cnf.jwk`.
 1. Checks that the KB-JWT's `aud` is its own origin, that its `nonce` is the
@@ -379,7 +492,8 @@ fetches a [=delegated credential=] from the [=VC issuance endpoint=], and presen
 ## Holder keys ## {#holder-keys}
 
 A <dfn>holder key</dfn> is an ECDSA key pair on the P-256 curve, used with the `ES256` algorithm,
-that the user agent generates for a single sign-in. The user agent MUST generate a new
+that the user agent generates for a single sign-in, and that it signs the request to the
+[=VC issuance endpoint=] and the key binding JWT with. The user agent MUST generate a new
 [=holder key=] for each request to a [=VC issuance endpoint=], MUST NOT reveal its private key to
 anyone, and MUST discard its private key as soon as it has signed the key binding JWT.
 
@@ -387,25 +501,29 @@ Note: Because each [=holder key=] is new, the public key that the [=issuer=] see
 link sign-ins together, or to the [=RP=] that receives the presentation.
 
 Issue: Should user agents support other algorithms? Should the [=issuer=] be able to say which
-ones it accepts?
+ones it accepts, for example with the `signing_alg_values_supported` of [[EVP]]?
 
 ## Fetching a delegated credential ## {#fetching}
 
 <div algorithm>
-To <dfn>fetch a delegated credential</dfn> given a [=string=] |accountId|, an
+To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} |account|, an
 {{IdentityProviderRequestOptions}} |provider|, an
 {{IdentityProviderAPIConfig}} |config|, and a |globalObject|, run the following steps. This returns
 a [=tuple=] of (a [=string=] token, a [=string=] account ID), or failure.
 
+1. Let |accountId| be |account|["{{IdentityProviderAccount/id}}"].
 1. If |provider|["{{IdentityProviderRequestOptions/nonce}}"] doesn't [=map/exist=], return
     failure.
+1. Let |format| be the result of [=select a format=] with |provider| and |config|. If |format| is
+    failure, return failure.
+1. If |account|[|format|'s [=format/account ID member=]] doesn't [=map/exist=], return failure.
 1. Let |issuanceUrl| be the result of [=computing the manifest URL=] given |provider|,
     |config|["{{IdentityProviderAPIConfig/vc_issuance_endpoint}}"], and |globalObject|. If
     |issuanceUrl| is failure, return failure.
 1. Let |holderKey| be a new [=holder key=].
-1. Let |list| be « ("`account_id`", |accountId|), ("`holder_key`", the JSON Web Key [[RFC7517]]
-    serialization of |holderKey|'s public key) ».
-1. Let |requestBody| be the result of running the [=urlencoded serializer=] with |list|.
+1. Let |requestBody| be the [=serialize an infra value to JSON bytes|JSON serialization=] of
+    «[ "`format`" → |format|'s [=format/type=], "`account_id`" → |account|[|format|'s
+    [=format/account ID member=]] ]».
 1. Let |request| be a new [=request=] as follows:
 
     :   [=request/URL=]
@@ -413,7 +531,7 @@ a [=tuple=] of (a [=string=] token, a [=string=] account ID), or failure.
     :   [=request/method=]
     ::  `POST`
     :   [=request/body=]
-    ::  the [=UTF-8 encode|UTF-8 encoding=] of |requestBody|
+    ::  |requestBody|
     :   [=request/redirect mode=]
     ::  "`error`"
     :   [=request/client=]
@@ -426,7 +544,7 @@ a [=tuple=] of (a [=string=] token, a [=string=] account ID), or failure.
     ::  a new [=opaque origin=]
     :   [=request/header list=]
     ::  a [=list=] containing a header named `Accept` with value `application/json`, and a header
-        named `Content-Type` with value `application/x-www-form-urlencoded`
+        named `Content-Type` with value `application/json`
     :   [=request/referrer policy=]
     ::  "`no-referrer`"
     :   [=request/credentials mode=]
@@ -434,6 +552,9 @@ a [=tuple=] of (a [=string=] token, a [=string=] account ID), or failure.
     :   [=request/mode=]
     ::  "`no-cors`"
 
+1. Sign |request| with |holderKey| as in the token request of [[EVP]], adding the
+    `Content-Digest`, `Signature-Key`, `Signature-Input`, and `Signature` headers to its
+    [=request/header list=].
 1. Let |sdJwt| be null.
 1. [=Fetch request=] with |request| and |globalObject|, and with <var ignore>processResponseConsumeBody</var>
     set to the following steps given a [=response=] |response| and |responseBody|:
@@ -460,6 +581,8 @@ a [=tuple=] of (a [=string=] token, a [=string=] account ID), or failure.
     1. Otherwise, set |sdJwt| to failure.
 1. Wait for |sdJwt| to be set.
 1. If |sdJwt| is failure or is not a [=string=], return failure.
+1. If the result of [=verify an issued credential=] with |sdJwt|, |format|, |holderKey|, and
+    |config| is failure, discard |holderKey|'s private key, and return failure.
 1. Let |token| be the result of [=present a delegated credential=] with |sdJwt|, |holderKey|,
     |provider|, and |globalObject|.
 1. Discard |holderKey|'s private key.
@@ -471,6 +594,35 @@ a [=tuple=] of (a [=string=] token, a [=string=] account ID), or failure.
 Issue: The continuation dialog is opened from the [=RP=]'s page. Check that nothing in it (for
 example, the opener or the referrer) reveals the [=RP=] to the [=issuer=].
 
+## Verifying an issued credential ## {#verifying-issued}
+
+<div algorithm>
+To <dfn>verify an issued credential</dfn> given a [=string=] |sdJwt|, a [=format=] |format|, a
+[=holder key=] |holderKey|, and an {{IdentityProviderAPIConfig}} |config|, run the following steps.
+This returns success or failure.
+
+1. Let |parts| be the result of [=strictly split|strictly splitting=] |sdJwt| on "`~`".
+1. If |parts| has fewer than 2 [=list/items=], or its last [=list/item=] isn't the empty string,
+    return failure.
+1. Let |header| and |payload| be the results of decoding the header and the payload of |parts|[0]
+    as a JWT [[RFC7519]]. If that fails, return failure.
+1. If |header|["`typ`"] isn't |format|'s [=format/type=], return failure.
+
+    Note: This way, a [=delegated credential=] is only ever presented as the [=format=] that the
+    user agent requested.
+1. If |payload|["`cnf`"]["`jwk`"] doesn't [=map/exist=], or isn't the same key as |holderKey|'s
+    public key (for example, by comparing their JWK thumbprints [[RFC7638]]), return failure.
+1. If |config|["{{IdentityProviderAPIConfig/jwks_uri}}"] doesn't [=map/exist=], or the signature
+    of |parts|[0] doesn't verify with the key of the JSON Web Key Set at that URL that
+    |header|["`kid`"] identifies, return failure.
+1. If |format|'s [=format/authority check=] fails for |parts|[0], return failure.
+1. Return success.
+
+</div>
+
+Note: The user agent verifies a [=delegated credential=] before presenting it, so that it doesn't
+give the [=RP=] a credential that the [=RP=] would reject. The [=RP=] still verifies it itself.
+
 ## Presenting a delegated credential ## {#presenting}
 
 <div algorithm>
@@ -478,16 +630,13 @@ To <dfn>present a delegated credential</dfn> given a [=string=] |sdJwt|, a [=hol
 |holderKey|, an {{IdentityProviderRequestOptions}} |provider|, and a |globalObject|, run the following steps. This returns a [=string=] or failure.
 
 1. Let |parts| be the result of [=strictly split|strictly splitting=] |sdJwt| on "`~`".
-1. If |parts| has fewer than 2 [=list/items=], or its last [=list/item=] isn't the empty string,
-    return failure.
 
-    Note: The last item being empty means |sdJwt| doesn't already have a key binding JWT.
+    Note: [=Verify an issued credential=] already checked that |parts| has at least 2 [=list/items=]
+    and that its last one is empty, that is, that |sdJwt| doesn't already have a key binding JWT.
 1. Let |issuerJwt| be |parts|[0], and |disclosures| be the remaining [=list/items=] of |parts|
     except the last.
 1. Let |payload| be the result of decoding the payload of |issuerJwt| as a JWT [[RFC7519]]. If
     that fails, return failure.
-1. If |payload|["`cnf`"]["`jwk`"] doesn't [=map/exist=], or isn't the same key as |holderKey|'s
-    public key (for example, by comparing their JWK thumbprints [[RFC7638]]), return failure.
 1. Let |hashAlgorithm| be |payload|["`_sd_alg`"] if it [=map/exists=], and "`sha-256`" otherwise.
     If the user agent doesn't support |hashAlgorithm|, return failure.
 1. Let |fields| be |provider|["{{IdentityProviderRequestOptions/fields}}"] if it [=map/exists=],
@@ -541,8 +690,9 @@ clear, since it can't keep them from the [=RP=]?
 In [=fetch an identity assertion=], insert the following steps at the beginning:
 
 1. If <var ignore>config</var> is a [=delegated config=]:
-    1. Let |result| be the result of [=fetch a delegated credential=] with
-        <var ignore>accountId</var>, <var ignore>provider</var>, <var ignore>config</var>, and <var ignore>globalObject</var>.
+    1. Let |result| be the result of [=fetch a delegated credential=] with the selected
+        {{IdentityProviderAccount}}, <var ignore>provider</var>, <var ignore>config</var>, and
+        <var ignore>globalObject</var>.
     1. If |result| is failure, [=queue a global task=] on the [=DOM manipulation task source=]
         given <var ignore>globalObject</var> to let <var ignore>error</var> be the result of
         [=create an IdentityCredentialError=] given {} and <var ignore>globalObject</var>. Wait
@@ -631,7 +781,14 @@ doesn't know who the [=RP=] is?
     duration of a sign-in. An attacker that steals a [=delegated credential=] from the [=issuer=]'s
     response can't present it, because it can't sign the key binding JWT.
 * **Issuer trust.** As in [[FEDCM]], the [=RP=] decides which [=issuers=] it trusts. It MUST check
-    that `iss` is an [=issuer=] it trusts and verify the [=issuer=]'s signature.
+    that `iss` is an [=issuer=] it trusts and verify the [=issuer=]'s signature. For a
+    [=delegated credential=] of the [=userinfo format=], the [=issuer=] is the only authority for
+    the claims.
+* **Format confusion.** The user agent and the [=RP=] tell [=formats=] apart by `typ`. A
+    [=delegated credential=] is only accepted as the [=format=] whose [=format/type=] it has.
+* **Request signing.** The request to the [=VC issuance endpoint=] is signed with the
+    [=holder key=], so the [=issuer=] knows that whoever sent it holds the key that it binds the
+    [=delegated credential=] to.
 * **Disclosure.** The user agent only discloses the claims that the [=RP=] requested and the user
     agreed to share. It can't hide claims that the [=issuer=] put in the clear.
 
