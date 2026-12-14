@@ -37,6 +37,13 @@ Text Macro: IDP Identity Provider
         "status": "Internet-Draft",
         "publisher": "IETF"
     },
+    "URL-HANDLES": {
+        "title": "URL Handles for the Handle Verification Protocol",
+        "href": "https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html",
+        "authors": ["Sam Goto"],
+        "status": "Internet-Draft",
+        "publisher": "IETF"
+    },
     "EVP": {
         "title": "Email Verification Protocol",
         "href": "https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html",
@@ -75,6 +82,7 @@ spec: fedcm; urlPrefix: https://w3c-fedid.github.io/FedCM/
         text: fetch request; url: fetch-request
         text: parse url; url: parse-url
         text: well-known file; url: well-known-file
+        text: filter accounts; url: filter-accounts
 spec: userinfo-vc; urlPrefix: https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html
     type: dfn
         text: issuer metadata; url: issuer-metadata
@@ -84,6 +92,19 @@ spec: userinfo-vc; urlPrefix: https://w3c-fedid.github.io/delegation/draft-goto-
         text: token verification; url: token-verification
         text: disclosure and key binding; url: kb
         text: SD-JWT+KB verification; url: verification
+spec: evp; urlPrefix: https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html
+    type: dfn
+        text: EVP issuer discovery; url: name-issuer-discovery
+        text: EVT verification; url: name-evt-verification
+spec: hvp; urlPrefix: https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html
+    type: dfn
+        text: HVP parsing; url: parsing
+        text: HVP resolution; url: resolution
+        text: HVT verification; url: hvt-verification
+spec: url-handles; urlPrefix: https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html
+    type: dfn
+        text: URL handle parsing; url: parsing
+        text: URL handle resolution; url: resolution
 </pre>
 
 <pre class="link-defaults">
@@ -282,10 +303,92 @@ In [=fetch the config file=], after the step that converts the response to an
 ## Formats ## {#formats}
 
 The user agent supports some set of [=formats=]. For each [=format=] it supports, the user agent
-knows its <dfn for=format>account ID member</dfn>: the {{IdentityProviderAccount}} member whose
-value is the account identifier that the [=token type=] defines. For `userinfo+jwt`, it is
-{{IdentityProviderAccount/id}}. Specifications that add support for other [=formats=] define
-theirs.
+knows:
+
+* its <dfn for=format>identifier member</dfn>, if any: the {{IdentityProviderAccount}} member that
+    holds the identifier that the [=format=] vouches for, such as an email address or a handle.
+    The user agent shows it in the account chooser, so that the user knows what the [=RP=] will
+    learn, and doesn't offer the accounts that don't have it;
+* its <dfn for=format>account ID member</dfn>: the {{IdentityProviderAccount}} member whose value
+    is the account identifier of the [=issuance request=];
+* its <dfn for=format>verification</dfn>: the steps that the user agent runs, as the holder, to
+    verify a token of this [=format=], including checking that the [=issuer=] is an authority for
+    its claims; and
+* its <dfn for=format>issuer discovery</dfn>, if any: the steps that find the [=issuer=] of an
+    identifier that the user typed, and return the identifier and the [=issuer=]'s
+    [=/origin=], or failure.
+
+This specification defines the user agent's support for the following [=formats=]:
+
+<table class="data">
+<thead><tr><th>[=Format=]<th>Defined by<th>[=format/Identifier member=]<th>[=format/Account ID member=]<th>[=format/Verification=]<th>[=format/Issuer discovery=]
+<tbody>
+<tr><td>`userinfo+jwt`<td>[[USERINFO-VC]]<td>None<td>{{IdentityProviderAccount/id}}<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is empty<td>None
+<tr><td>`evt+jwt`<td>[[EVP]]<td>{{IdentityProviderAccount/email}}<td>{{IdentityProviderAccount/email}}<td>The [=EVT verification=] of [[EVP]], which checks the email domain's DNS delegation to `iss`<td>The [=EVP issuer discovery=] of the typed email address
+<tr><td>`hvt+jwt`<td>[[HVP]]<td>{{IdentityProviderAccount/handle}}<td>{{IdentityProviderAccount/handle}}<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is the [=HVT verification=] of [[HVP]], which resolves the handle<td>[=HVP parsing|Parse=] the typed handle, and take the authorized issuer of its [=HVP resolution=]
+<tr><td>`uvt+jwt`<td>[[URL-HANDLES]]<td>{{IdentityProviderAccount/handle}}<td>{{IdentityProviderAccount/handle}}<td>As for `hvt+jwt`, with the [=URL handle resolution=] of [[URL-HANDLES]]<td>[=URL handle parsing|Parse=] the typed URL, and take the authorized issuer of its [=URL handle resolution=]
+</table>
+
+Specifications can add support for other [=formats=]. Username handles [[HVP]] (`usvt+jwt`) are
+deferred.
+
+Issue: [[EVP]]'s own token request has an `email` member, is sent with
+`Sec-Fetch-Dest: email-verification`, and returns an `issuance_token`, whereas this specification
+sends the [=issuance request=] of [[USERINFO-VC]] for `evt+jwt` too, with the email address as the
+`account_id`. The two should align.
+
+Note: The user agent doesn't run the [=format/verification=] of the identifiers of the accounts
+before showing the account chooser, which would add latency for every account. It runs it on the
+token of the account that the user selects, after issuance.
+
+<div algorithm>
+To <dfn export>discover the issuer</dfn> of a [=string=] |input| that the user typed, given a [=list=] of
+[=formats=] |formats|, run the following steps. This returns a [=tuple=] of (a [=format=], an
+identifier, an [=/origin=]), or failure.
+
+1. [=list/For each=] |format| of |formats| that has an [=format/issuer discovery=]:
+    1. Let |result| be the result of |format|'s [=format/issuer discovery=] with |input|.
+    1. If |result| is not failure, return (|format|, |result|'s identifier, |result|'s
+        [=/origin=]).
+1. Return failure.
+
+</div>
+
+Note: Because the syntaxes of email addresses, domain handles, and URL handles are mutually
+exclusive, at most one [=format/issuer discovery=] accepts a given input.
+
+## Accounts ## {#accounts}
+
+<xmp class="idl">
+partial dictionary IdentityProviderAccount {
+  USVString handle;
+};
+</xmp>
+
+<dl dfn-type="dict-member" dfn-for="IdentityProviderAccount">
+    :   <dfn>handle</dfn>
+    ::  The account's handle, as it is displayed: a domain handle [[HVP]] with a leading `@`, for
+        example `"@alice.example"`, or a URL handle [[URL-HANDLES]], for example
+        `"https://social.example/users/alice"`. It is the [=format/identifier member=] and the
+        [=format/account ID member=] of `hvt+jwt` and `uvt+jwt`.
+</dl>
+
+Note: This is separate from {{IdentityProviderAccount/username}}, which an [=IDP=] can use for any
+display name it likes. An account can have both.
+
+Issue: A `usvt+jwt` [=format=], for username handles such as `@alice@social.example`, would collide
+with FedCM's {{IdentityProviderAccount/username}}, which is a display name rather than a verifiable
+identifier.
+
+<div class="monkeypatch">
+In [=filter accounts=], insert the following step before the step that returns
+<var ignore>accountList</var>:
+
+1. If the provider's [=config file=] is a [=delegated config=], and the [=format=] that
+    [=select a format=] returns for it has an [=format/identifier member=], remove from
+    <var ignore>accountList</var> every account that doesn't have that member.
+
+</div>
 
 <!-- ============================================================ -->
 # Browser processing model # {#processing-model}
@@ -370,10 +473,10 @@ To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} 
     1. Otherwise, set |sdJwt| to failure.
 1. Wait for |sdJwt| to be set.
 1. If |sdJwt| is failure or is not a [=string=], return failure.
-1. Perform the [=token verification=] of [[USERINFO-VC]] on |sdJwt| as the holder, with |format|
-    as the expected [=token type=], the public key of |holderKey|, and |account|, using the
-    {{IdentityProviderAPIConfig/jwks_uri}} of |config| for the [=issuer=]'s keys. If it fails,
-    discard |holderKey|'s private key, and return failure.
+1. Run |format|'s [=format/verification=] on |sdJwt| as the holder, with the public key of
+    |holderKey| and |account|, using the {{IdentityProviderAPIConfig/jwks_uri}} of |config| for the
+    [=issuer=]'s keys where the [=format/verification=] doesn't say otherwise. If it fails, discard
+    |holderKey|'s private key, and return failure.
 1. Let |token| be the result of [=present a delegated credential=] with |sdJwt|, |holderKey|,
     |provider|, and |globalObject|.
 1. Discard |holderKey|'s private key.
@@ -490,6 +593,14 @@ The user agent MUST NOT include anything that identifies the [=RP=] in the [=iss
 no `client_id`, nonce, requested fields, `Origin`, or `Referer`. See the privacy considerations of
 [[USERINFO-VC]] for what the [=issuer=] and the [=RP=] learn.
 
+The [=format/verification=] of `evt+jwt`, `hvt+jwt`, and `uvt+jwt` makes DNS queries and HTTP
+requests about the selected account's identifier, without credentials and without a referrer, once
+the user selected the account. The DNS resolver and the servers involved can observe that someone
+is verifying that identifier, and when. See the privacy considerations of [[EVP]] and [[HVP]].
+
+The [=format/identifier member=] of these [=formats=] is, by design, a stable identifier that the
+[=RP=] learns. The user agent shows it in the account chooser, so that the user knows.
+
 <!-- ============================================================ -->
 # Security considerations # {#security}
 <!-- ============================================================ -->
@@ -497,6 +608,11 @@ no `client_id`, nonce, requested fields, `Origin`, or `Referer`. See the privacy
 The presentation is bound to the [=RP=]'s origin and {{IdentityProviderRequestOptions/nonce}}, and
 only the user agent ever has the private [=holder key=]. See the security considerations of
 [[USERINFO-VC]].
+
+For `evt+jwt`, `hvt+jwt`, and `uvt+jwt`, any [=issuer=] can return a token with any identifier: the
+[=format/verification=] is what checks that the [=issuer=] is an authority for it. The [=RP=] MUST
+run the same check itself, as defined by the [=format=]'s document, and MUST NOT rely on the user
+agent's.
 
 <!-- ============================================================ -->
 # Acknowledgements # {#acknowledgements}
