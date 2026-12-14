@@ -151,8 +151,7 @@ email address.
 
 1. An [=IDP=] opts in by listing a [=VC issuance endpoint=] and the [=formats=] it issues in its
     [=config file=].
-1. An [=RP=] passes the config URL of such a [=config file=], and a nonce. It can also pin a
-    [=format=].
+1. An [=RP=] passes the config URL of such a [=config file=], and a nonce.
 1. The flow is the same as in [[FEDCM]] until the user selects an account. Then the user agent
     generates an ephemeral key pair, the [=holder key=], and sends the [=issuance request=] to the
     [=VC issuance endpoint=]. The request names the [=format=] and the account, is signed with the
@@ -217,15 +216,11 @@ A change to an algorithm or definition in another specification.
 
 <xmp class="idl">
 partial dictionary IdentityProviderRequestOptions {
-  DOMString format;
   USVString nonce;
 };
 </xmp>
 
 <dl dfn-type="dict-member" dfn-for="IdentityProviderRequestOptions">
-    :   <dfn>format</dfn>
-    ::  The [=format=] that the [=RP=] wants. If absent, the user agent uses the [=issuer=]'s
-        preferred one. If the [=issuer=] doesn't issue it, the provider is skipped.
     :   <dfn>nonce</dfn>
     ::  A challenge from the [=RP=], which the user agent binds the presentation to. It is required
         for a [=delegated config=], and is never sent to the [=IDP=].
@@ -306,19 +301,23 @@ anyone, and MUST discard its private key as soon as it has created the key bindi
 ## Selecting a format ## {#selecting-a-format}
 
 <div algorithm>
-To <dfn>select a format</dfn> given an {{IdentityProviderRequestOptions}} |provider| and an
-{{IdentityProviderAPIConfig}} |config|, run the following steps. This returns a [=format=] or
-failure.
+To <dfn>select a format</dfn> given an {{IdentityProviderAPIConfig}} |config|, run the following
+steps. This returns a [=format=] or failure.
 
 1. Let |formats| be |config|["{{IdentityProviderAPIConfig/formats}}"] if it [=map/exists=], and
     « "`userinfo+jwt`" » otherwise.
-1. If |provider|["{{IdentityProviderRequestOptions/format}}"] [=map/exists=], set |formats| to
-    « |provider|["{{IdentityProviderRequestOptions/format}}"] » if |formats| [=list/contains=] it,
-    and to « » otherwise.
 1. Return the first [=list/item=] of |formats| that the user agent supports, or failure if there is
     none.
 
 </div>
+
+Note: An [=RP=] chooses the [=format=] it gets by choosing the config URL. An [=issuer=] that
+issues several [=formats=] can publish one [=config file=] per [=format=], for example
+`userinfo.json` with `"formats": ["userinfo+jwt"]` and `handle.json` with
+`"formats": ["hvt+jwt"]`.
+
+Issue: Should an [=RP=] be able to choose among several [=formats=] that one [=config file=]
+lists, for example with a `format` member of {{IdentityProviderRequestOptions}}?
 
 ## Fetching a delegated credential ## {#fetching}
 
@@ -331,7 +330,7 @@ To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} 
 1. Let |accountId| be |account|["{{IdentityProviderAccount/id}}"].
 1. If |provider|["{{IdentityProviderRequestOptions/nonce}}"] doesn't [=map/exist=], return
     failure.
-1. Let |format| be the result of [=select a format=] with |provider| and |config|. If |format| is
+1. Let |format| be the result of [=select a format=] with |config|. If |format| is
     failure, return failure.
 1. If |account|[|format|'s [=format/account ID member=]] doesn't [=map/exist=], return failure.
 1. Let |issuanceUrl| be the result of [=computing the manifest URL=] given |provider|,

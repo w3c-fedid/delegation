@@ -100,20 +100,7 @@ const {token} = await navigator.credentials.get({
 
 The `nonce` is per provider, and is never sent to the issuer: only the browser reads it, to bind the token to the verifier.
 
-What the token vouches for is its **format** (see [Formats](#formats) below). The verifier doesn't need to say which format it wants: the browser uses the format that the issuer lists in its config file (or the first one, if it lists more than one). The verifier can also pin a format, and issuers that don't issue it are skipped:
-
-```javascript
-const {token} = await navigator.credentials.get({
-  identity: {
-     providers: [{
-       format: "userinfo+jwt", // I want a userinfo token
-       fields: ["name", "picture"],
-       nonce: "5678",
-       configURL: "https://issuer.example/config.json",
-     }]
-  }
-});
-```
+What the token vouches for is its **format** (see [Formats](#formats) below). The verifier doesn't need to say which format it wants: the browser uses the format that the issuer lists in its config file (or the first one, if it lists more than one). An issuer that issues more than one format can publish one config file per format (e.g. `userinfo.json` and `handle.json`), so that the verifier chooses the format by choosing the `configURL`.
 
 When the issuer's config file has a `vc_issuance_endpoint`, the verifier gets what's called an `SD-JWT+KB`: the token that the issuer issued, with only the disclosures that the user agreed to share, followed by a key binding JWT that binds it to the verifier:
 
@@ -157,7 +144,7 @@ The verifier checks the issuer's signature, the disclosures, and the key binding
 
 ## Formats
 
-A token's **format** says what kind of token it is. The verifier can ask for a format with `format`, the issuer lists the formats that it issues with `formats`, and a format's value is the JWT `typ` of its tokens.
+A token's **format** says what kind of token it is. The issuer lists the formats that it issues with `formats`, and a format's value is the JWT `typ` of its tokens.
 
 [User Info Verifiable Credentials](draft-goto-userinfo-vc.md) defines `userinfo+jwt`, whose claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and whose authority is the issuer itself: the issuer's signature only vouches for what the issuer claims, so the verifier learns what `iss` says about the user, and decides what to do with it.
 
@@ -326,6 +313,10 @@ Can I play with this? Yes, instructions [here](https://github.com/w3c-fedid/dele
 # Open Questions
 
 This problem has a lot of design choices that we are still trying to understand. Here are a few open questions (questions about the token and the requests, such as error codes and algorithm negotiation, are tracked in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md)):
+
+## Should the verifier be able to choose a format?
+
+For now, the verifier chooses the format by choosing the `configURL`, and issuers that issue more than one format can publish one config file per format. Should the verifier also be able to choose among several formats that one config file lists, e.g. with a `format` parameter?
 
 ## Should we use ZKPs?
 
