@@ -35,13 +35,6 @@ Text Macro: IDP Identity Provider
         "authors": ["Dick Hardt", "Sam Goto"],
         "status": "Internet-Draft",
         "publisher": "IETF"
-    },
-    "IDP-REGISTRATION": {
-        "title": "IdP Registration API",
-        "href": "https://w3c-fedid.github.io/idp-registration/",
-        "authors": ["Sam Goto"],
-        "status": "CG-DRAFT",
-        "publisher": "W3C"
     }
 }
 </pre>
@@ -172,10 +165,6 @@ The flow is the same as in [[FEDCM]] until the user selects an account. Then:
     share, and signs a key binding JWT with the [=RP=]'s origin as its audience and the [=RP=]'s
     nonce. Then it discards the private [=holder key=].
 1. The [=RP=] receives the SD-JWT+KB in {{IdentityCredential/token}}.
-
-Note: This specification is meant to compose with other FedCM extensions. For example, with
-[[IDP-REGISTRATION]], an [=RP=] could accept a [=delegated credential=] from any registered
-[=issuer=], while keeping that [=issuer=] from learning who the [=RP=] is.
 
 Issue: Should [=issuers=] be able to issue [=delegated credentials=] ahead of time (the "push
 model"), so that the user agent can present them without contacting the [=issuer=] during
