@@ -1,0 +1,12 @@
+# i-d-template build artifacts (see Makefile.id)
+/lib
+/.refcache
+/.targets.mk
+/versioned/
+draft-*.xml
+draft-*.txt
+*.redxml
+*.upload
+archive.json
+report.xml
+Gemfile.lock

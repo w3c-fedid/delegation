@@ -16,8 +16,9 @@ all: publish update-explainer-toc
 
 clean:
 	rm -rf build *~
+	$(MAKE) -f Makefile.id clean
 
-publish: index.html
+publish: index.html draft-goto-userinfo-vc.html
 
 update-explainer-toc: README.md Makefile
 	doctoc $< --title "## Table of Contents" > /dev/null
@@ -26,3 +27,7 @@ update-explainer-toc: README.md Makefile
 # serve them directly.
 index.html: work-item.bs Makefile
 	bikeshed --die-on=warning spec $< $@
+
+# Internet-Drafts are built with i-d-template (see Makefile.id).
+draft-%.html: draft-%.md
+	$(MAKE) -f Makefile.id $@

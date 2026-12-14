@@ -46,8 +46,9 @@ Architecturally, here is more or less what we are proposing.  We'll break down t
 * The Verifier API
 * Formats
 * The Issuer API
-  * The Issuance endpoint
 * The Browser as a holder
+
+This explainer (and the [spec](https://w3c-fedid.github.io/delegation/)) covers the browser API. The token and the HTTP requests to the issuer are defined in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md), an Internet-Draft that lives in this repo too, in the same way that the [Email Verification API](https://github.com/WICG/email-verification) leaves those details to the [Email Verification Protocol](https://github.com/dickhardt/email-verification).
 
 ```mermaid
 sequenceDiagram
@@ -114,138 +115,55 @@ const {token} = await navigator.credentials.get({
 });
 ```
 
-When the issuer's config file has a `vc_issuance_endpoint`, the verifier gets what’s called an `SD-JWT+KB`.
+When the issuer's config file has a `vc_issuance_endpoint`, the verifier gets what's called an `SD-JWT+KB`: the token that the issuer issued, with only the disclosures that the user agreed to share, followed by a key binding JWT that binds it to the verifier:
 
-This is a three part token: first, a set of SD (selective disclosures), an Issuer-Signed JWT and a KB (proof of possession key binding).
-
-```javascript
-const {jwt, discloures, kb} = parseSdJwtKb(token);
+```
+<Issuer-signed JWT>~<Disclosure 1>~<Disclosure 2>~<KB-JWT>
 ```
 
-First, the verifier gets an Issuer-signed JWT like it normally would for idtokens:
+For a `userinfo+jwt`, the Issuer-signed JWT is like an ID Token without an `aud`, a `nonce` or the user's claims. Instead, it has the browser's public key (`cnf`), and digests of the claims (`_sd`):
 
 ```javascript
-// Jwt Header
-{
-  // Tells the verifier how to verify the issuer's signature
-  "alg" "ES256",
-  // Tells the verifier which key in the issuer's JWKS signed it
-  "kid": "2026-01",
-  // Tells the verifier which format this is (see Formats below)
-  "typ": "userinfo+jwt",
-}
+// Header
+{ "typ": "userinfo+jwt", "alg": "ES256", "kid": "2026-01" }
 
-// Jwt Payload
+// Payload
 {
-  // Typical JWT attributes:
   "iss": "https://issuer.example",
-  // The time this was issued
-  "iat": 2342342,
-  // The time when this token expires
-  "exp": 234342342,
-
-  // Notably, there are two key importants things that are deliberately
-  // removed:
-  //
-  // - The "aud" and "nonce" are missing. See KB below.
-  // - The "firstName", "email", "picture" standard claims. See discloures below.
-
-  // Instead, two other attributes do that job now:
-
-  // First, the holder's public key, who the issuer delegates "aud" and "nonce".
-  "cnf": {
-    "jwk": {
-      "crv": "P-256",
-      "kty": "EC",
-      "x": "h29tWfkCJ73nJbP51C4SotdI0CuttfQS3Svt0se6gFU",
-      "y": "mBavlbiJLFhGsuIJRz7wYLiW15gpiWEDLjE1gfVh_7k"
-    }
-  },
-
-  // Second, selective disclosures digests, without the original values revealed.
-  // Also, delegated to the holder to disclose.
-  "_sd": [
-    "6phoD5MBMETkuf5BYia7JD01dubqJSwGuz-o_9M206E", 
-    "8jxEyPj9mMqJ6DQW6xiQrkyjryn77Sbuc2N44ScEGlE", 
-    "D45wfxz18dwlcKeuvFppyAPl4rc-WE2Fn3f5fg3W1Ow"
-  ],
-  "_sd_alg": "SHA-256"
+  "iat": 1792620000,
+  "exp": 1792623600,
+  // The browser's public key, which the issuer delegates "aud" and "nonce" to
+  "cnf": { "jwk": { "kty": "EC", "crv": "P-256", "x": "...", "y": "..." } },
+  // Digests of the claims, which the browser chooses which ones to disclose
+  "_sd": ["6phoD5MBMETkuf5BYia7JD01dubqJSwGuz-o_9M206E", "..."],
+  "_sd_alg": "sha-256"
 }
-
-// Jwt Signature
-"METkuf5BYi .... D5MBa7JD01du"
 ```
 
-But then, in addition to the Issuer-signed JWT, the verifier gets two more things. First, a list of attributes that the user chose to disclose:
+The disclosures are the claims that the user agreed to share, each with a salt:
 
 ```javascript
-["6403945e2c0a34a4", "firstName", "Alice"]
-["06cbb1a51984f444", "lastName", "Doe"]
+["6403945e2c0a34a4", "name", "Alice Doe"]
+["f3e080eb88b5f735", "picture", "https://issuer.example/alice.jpg"]
 ```
 
-You’ll probably notice that there are three parts here to each disclosure: a randomly generated salt (e.g. `6403945e2c0a34a4`), the disclosed field’s name (e.g. `firstName`) and the disclosed field’s value (e.g. `Alice`).
-
-The salt is used to create a random value that can be used to compute a value such that it can be included in the `_sd` property in the Issuer-signed JWT, making it hard to reverse (e.g. from the `_sd` values, a verifier can’t invert `firstName` \= Alice) but easy to verify (e.g. from `[salt, name, value]` it is easy to verify it was intended by the issuer):
+And the key binding JWT, signed with the browser's private key, binds them to the verifier, so that they can't be replayed elsewhere:
 
 ```javascript
-const digest = SHA256(disclosure),
-
-// Checks if the digest is included in the Issuer-signed JWT
-if (!token.jwt._sd.includes(digest)) {
-  throw Error("Disclosure didn't match")
-}
+{ "aud": "https://verifier.example", "nonce": "5678", "iat": 1792620000, "sd_hash": "..." }
 ```
 
-The last bit that the verifier gets is what’s called the Key Binding token. The Key Binding token is used to prevent replay attacks: the verifier’s server has to be convinced that the token that it gets was addressed to them and is recent (e.g. matches a nonce). If the Key Binding token wasn’t provided or required by the verifier, a malicious verifier could use a SD-JWT to send it to *another* verifier to "replay it" (e.g. authenticate a user in another verifier when the user intended to authenticate into the specific verifier).
-
-To do that, the verifier gets the following KB JWT:
-
-```javascript
-// Key Binding Jwt Header
-{
-  // Tells the verifier how to verify the signature
-  "alg": "ES256",
- 
-  // Tells the verifier that this is a Key Binding JWT
-  "typ": "kb+jwt",
-}
-
-// Key Binding Jwt Payload
-{
-  "aud": "https://verifier.example",
-  "nonce": "__a_verifier_provided_challenge__",
-}
-
-// Key Binding Jwt Signature
-"D5MBa7JD01du .... METkuf5BYi"
-```
-
-The `aud` and `nonce` fields allow the verifier to know that the SD-JWT+KB is addressed to them.
-
-The verifier also verifies that the signature matches the public key that was provided by the Issuer-signed JWT, so that it can’t be forged by anyone but the holder that the issuer trusted with this specific Issuer-signed JWT.
+The verifier checks the issuer's signature, the disclosures, and the key binding, as described in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md).
 
 ## Formats
 
-A token's **format** says what kind of token it is. The verifier can ask for a format with `format`, the issuer lists the formats that it issues with `formats`, and a format's value is the JWT `typ` of its tokens, which is how the browser and the verifier tell which format a token is.
+A token's **format** says what kind of token it is. The verifier can ask for a format with `format`, the issuer lists the formats that it issues with `formats`, and a format's value is the JWT `typ` of its tokens.
 
-This proposal defines one format:
+[User Info Verifiable Credentials](draft-goto-userinfo-vc.md) defines `userinfo+jwt`, whose claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and whose authority is the issuer itself: the issuer's signature only vouches for what the issuer claims, so the verifier learns what `iss` says about the user, and decides what to do with it.
 
-| `format` | Vouches for | Authority |
-| :---- | :---- | :---- |
-| `userinfo+jwt` | profile claims, e.g. a name, a picture or an email address | the issuer itself |
-
-A `userinfo+jwt` is what earlier versions of this proposal called the SD-JWT: its claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and their authority is the issuer itself. The issuer's signature only vouches for what the issuer claims, so the verifier learns what `iss` says about the user, and decides what to do with it.
+Other documents define other formats, which the browser can support through this API too: for example, `hvt+jwt` from the [Handle Verification Protocol](https://github.com/samuelgoto/handle-verification), which vouches for a handle like `@alice.example`, and `evt+jwt` from the [Email Verification Protocol](https://github.com/dickhardt/email-verification), which vouches for an email address. Each format says what the browser sends as the `account_id` in the issuance request, and how the browser and the verifier check that the issuer is an authority for the token's claims (e.g. by resolving the handle).
 
 Formats are separate from `fields`. A format decides what kind of token the verifier gets, and `fields` decides which selectively disclosable claims the browser discloses in it.
-
-Other specifications can define other formats. Each one says:
-
-* its `typ`, which is also its name;
-* what the browser sends as the `account_id` in the issuance request (see below);
-* any member that the accounts endpoint returns for it; and
-* any check, beyond the issuer's signature, that the browser and the verifier run to know that the issuer is an authority for what the token says.
-
-For example, the [IdP Registration API](https://github.com/w3c-fedid/idp-registration), which builds on this proposal, defines an `hvt+jwt` format, which vouches for a handle like `@alice.example`, and whose authority is whoever the handle names, which the browser and the verifier find by resolving the handle.
 
 ## The Issuer API
 
@@ -253,11 +171,7 @@ In order to hand to the verifier what it needs, the browser coordinates with a c
 
 As baseline FedCM, the browser carries on as it normally would, all the way into the disclosure UI, but before the browser hits the `id_assertion_endpoint`.
 
-The `id_assertion_endpoint` reveals to the IdP who the RP is (e.g. through the CORS Origin request), so that’s a non-starter to use it as is.
-
-### The VC Issuance endpoint
-
-To avoid revealing to the IdP who the Rp is, we introduce an entirely new HTTP endpoint, say `vc_issuance_endpoint` (which is mostly like the `id_assertion_endpoint` except for the fact that it doesn’t tell to the Issuer who the RP is), which the IdP opts-in to by listing it in its config file, together with the formats that it issues and where its public keys are:
+The `id_assertion_endpoint` reveals to the IdP who the RP is (e.g. through the CORS Origin request), so that's a non-starter to use it as is. Instead, the issuer lists a `vc_issuance_endpoint` in its config file, together with the formats that it issues and where its public keys are, as defined in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md):
 
 ```javascript
 // IdP's Config File
@@ -266,47 +180,23 @@ To avoid revealing to the IdP who the Rp is, we introduce an entirely new HTTP e
   "accounts_endpoint":  "...",
   "login_url":  "...",
 
-  // newly introduced vc_issuance_endpoint, used
-  // instead of the id_assertion_endpoint
+  // used instead of the id_assertion_endpoint
   "vc_issuance_endpoint":  "...",
-
   // the formats that this issuer issues, in order of preference
   "formats": ["userinfo+jwt"],
-
   // where verifiers find the issuer's public keys
   "jwks_uri": "...",
 }
 ```
 
-The accounts endpoint is the same as in vanilla FedCM:
+The accounts endpoint is the same as in vanilla FedCM.
 
-```javascript
-{
-  "accounts": [{
-    "id": "1234",
-    "name": "Alice Doe",
-    "email": "alice@example.com",
-    "picture": "https://issuer.example/alice.jpg"
-  }]
-}
-```
-
-When the user picks an account, the browser sends the `vc_issuance_endpoint` a request modeled on the token request of the [Email Verification Protocol](https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html): a JSON body, signed with [HTTP Message Signatures](https://www.rfc-editor.org/rfc/rfc9421) using a newly constructed key pair, whose public key is in the `Signature-Key` header. The browser releases only two things in the body:
-
-| Parameter name | Description |
-| :---- | :---- |
-| `format` | The format that the browser wants. |
-| `account_id` | Identifies the account the user picked. For `userinfo+jwt`, it is the account's `id`. Other formats can use another member of the account. |
-
-Notably, `fields` isn't sent: the issuer returns every claim it can as a selective disclosure, and the browser chooses which ones to disclose.
-
-Here is an example of what that request looks like:
+When the user picks an account, the browser generates a new key pair, and sends the `vc_issuance_endpoint` the issuance request of [User Info Verifiable Credentials](draft-goto-userinfo-vc.md): a JSON body with the `format` and the `account_id`, signed with the key pair as in the Email Verification Protocol, and with the user's cookies:
 
 ```
 POST /issue HTTP/1.1
 Host: issuer.example
 Origin: null
-Accept: application/json
 Content-Type: application/json
 Sec-Fetch-Dest: webidentity
 Cookie: [3333 bytes were stripped]
@@ -318,52 +208,17 @@ Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="...";alg="ES256"
 {"format": "userinfo+jwt", "account_id": "1234"}
 ```
 
-You’ll note that nowhere in this request (headers or body) does the browser tell the issuer who the verifier is.
+You'll note that nowhere in this request (headers or body) does the browser tell the issuer who the verifier is. Notably, `fields` isn't sent either: the issuer returns every claim it can as a selective disclosure, and the browser chooses which ones to disclose.
 
-The issuer verifies the signature, checks that the cookies belong to a user who owns that account, and returns `{"token": "..."}` (or uses the Continuation API with `continue_on`, or returns an `error`). It puts the public key from `Signature-Key` in the token's `cnf` claim, and the user's claims as selective disclosures.
-
-Here is an example of what the end result might look like:
-
-```javascript
-eyJ0eXAiOiJzZCtqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpZCI6IjEyMzQiLCJfc2QiOlsiNnBob0Q1TUJNRVRrdWY1QllpYTdKRDAxZHVicUpTd0d1ei1vXzlNMjA2RSIsIjhqeEV5UGo5bU1xSjZEUVc2eGlRcmt5anJ5bjc3U2J1YzJONDRTY0VHbEUiLCJENDV3Znh6MThkd2xjS2V1dkZwcHlBUGw0cmMtV0UyRm4zZjVmZzNXMU93Il0sIl9zZF9hbGciOiJTSEEtMjU2In0.T71daVMwfh9sd_9II_Wr67BHP4shOjhJ0vvqiC8tYrvTae8XirqnizIEpUoH7lEzKV5MaAlFZ8z2Tq5IRgXNfw~WyI2NDAzOTQ1ZTJjMGEzNGE0IiwiZmlyc3RuYW1lIiwiQWxpY2UiXQ~
-```
+The issuer returns `{"token": "..."}` (or uses the Continuation API with `continue_on`, or returns an `error`).
 
 ## The Browser as a Holder
 
-When the browser gets this token, it first **verifies** it:
+When the browser gets the token, it verifies it as described in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md) (that it's of the format it asked for, bound to its key, and signed by the issuer), so that it never gives the verifier a token that the verifier would reject.
 
-1. It checks that the token's `typ` is the format it asked for. That's how it tells a `userinfo+jwt` from a token of another format: a token is only ever accepted as the format that was requested.
-2. It checks that `cnf` is the public key it generated.
-3. It checks the issuer's signature, with the keys at the issuer's `jwks_uri`, and runs any other check that the format defines.
+Then, it goes over the [Fields](https://github.com/w3c-fedid/custom-requests/issues/4) that were requested and only releases the disclosures that were (a) requested by the verifier and (b) acknowledged by the user, binds them to the verifier's origin and nonce with the key binding JWT, and throws away the key pair.
 
-If the token fails verification, the browser doesn't give it to the verifier. The verifier still verifies the token itself, without relying on the browser.
-
-Then, it goes over the [Fields](https://github.com/w3c-fedid/custom-requests/issues/4) that were requested and only releases the disclosures that were (a) requested by the verifier and (b) acknowledged by the user. 
-
-The browser, in possession of the SD-JWT, returns back to the Verifier the `<Issuer-signed JWT>` and the disclosure specifically for the specific fields and the KB:
-
-```javascript
-["f3e080eb88b5f735","email","alice@example.com"]
-```
-
-Because of replay attacks, the browser also signs the KB token with the audience (for scope) and the nonce (for freshness) provided by the RP:
-
-```javascript
-{
-  "aud": "https://verifier.example",
-  "nonce": "5678",
-}
-```
-
-Here is an example of the response that the browser would send to the Verifier as a result of JS call:
-
-```javascript
-<Issuer-signed JWT>~<Disclosure 1>~<Disclosure 2>~<KB-JWT>
-```
-
-The browser throws away the public/private key that it used, rather than storing it.
-
-The website, in possession with this token, can cryptographically get a signed assertion from the IdP, while keeping the IdP blind to this entire transaction. 
+The website, in possession of this token, can cryptographically get a signed assertion from the IdP, while keeping the IdP blind to this entire transaction.
 
 Ta-da.
 
@@ -470,15 +325,7 @@ Can I play with this? Yes, instructions [here](https://github.com/w3c-fedid/dele
 
 # Open Questions
 
-This problem has a lot of design choices that we are still trying to understand. Here are a few open questions:
-
-## Which errors does the issuance endpoint return?
-
-For now, the issuance endpoint uses FedCM's `error` and `continue_on`. EVP has its own error codes (e.g. `invalid_request`, `authentication_required`). We might want to reconcile the two, so that an issuer that supports both returns the same errors.
-
-## How are algorithms negotiated?
-
-The issuer lists `signing_alg_values_supported` in its metadata, as in EVP, but we haven't figured out how the browser and the issuer agree on the algorithms of the browser's key and of the token.
+This problem has a lot of design choices that we are still trying to understand. Here are a few open questions (questions about the token and the requests, such as error codes and algorithm negotiation, are tracked in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md)):
 
 ## Should we use ZKPs?
 
