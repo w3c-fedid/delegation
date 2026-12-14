@@ -48,7 +48,7 @@ Architecturally, here is more or less what we are proposing.  We'll break down t
 * The Issuer API
 * The Browser as a holder
 
-This explainer (and the [spec](https://w3c-fedid.github.io/delegation/)) covers the browser API. The token and the HTTP requests to the issuer are defined in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md), an Internet-Draft that lives in this repo too, in the same way that the [Email Verification API](https://github.com/WICG/email-verification) leaves those details to the [Email Verification Protocol](https://github.com/dickhardt/email-verification).
+This explainer (and the [spec](https://w3c-fedid.github.io/delegation/)) covers the browser API. The token and the HTTP requests to the issuer are defined in [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html), an Internet-Draft that lives in this repo too, in the same way that the [Email Verification API](https://github.com/WICG/email-verification) leaves those details to the [Email Verification Protocol](https://github.com/dickhardt/email-verification).
 
 ```mermaid
 sequenceDiagram
@@ -140,13 +140,13 @@ And the key binding JWT, signed with the browser's private key, binds them to th
 { "aud": "https://verifier.example", "nonce": "5678", "iat": 1792620000, "sd_hash": "..." }
 ```
 
-The verifier checks the issuer's signature, the disclosures, and the key binding, as described in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md).
+The verifier checks the issuer's signature, the disclosures, and the key binding, as described in [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html).
 
 ## Formats
 
 A token's **format** says what kind of token it is. The issuer lists the formats that it issues with `formats`, and a format's value is the JWT `typ` of its tokens.
 
-[User Info Verifiable Credentials](draft-goto-userinfo-vc.md) defines `userinfo+jwt`, whose claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and whose authority is the issuer itself: the issuer's signature only vouches for what the issuer claims, so the verifier learns what `iss` says about the user, and decides what to do with it.
+[User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html) defines `userinfo+jwt`, whose claims (e.g. `name`, `picture`, `email`) are selectively disclosable, and whose authority is the issuer itself: the issuer's signature only vouches for what the issuer claims, so the verifier learns what `iss` says about the user, and decides what to do with it.
 
 Other documents define other formats, which the browser can support through this API too: for example, `hvt+jwt` from the [Handle Verification Protocol](https://github.com/samuelgoto/handle-verification), which vouches for a handle like `@alice.example`, and `evt+jwt` from the [Email Verification Protocol](https://github.com/dickhardt/email-verification), which vouches for an email address. Each format says what the browser sends as the `account_id` in the issuance request, and how the browser and the verifier check that the issuer is an authority for the token's claims (e.g. by resolving the handle).
 
@@ -158,7 +158,7 @@ In order to hand to the verifier what it needs, the browser coordinates with a c
 
 As baseline FedCM, the browser carries on as it normally would, all the way into the disclosure UI, but before the browser hits the `id_assertion_endpoint`.
 
-The `id_assertion_endpoint` reveals to the IdP who the RP is (e.g. through the CORS Origin request), so that's a non-starter to use it as is. Instead, the issuer lists a `vc_issuance_endpoint` in its config file, together with the formats that it issues and where its public keys are, as defined in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md):
+The `id_assertion_endpoint` reveals to the IdP who the RP is (e.g. through the CORS Origin request), so that's a non-starter to use it as is. Instead, the issuer lists a `vc_issuance_endpoint` in its config file, together with the formats that it issues and where its public keys are, as defined in [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html):
 
 ```javascript
 // IdP's Config File
@@ -178,7 +178,7 @@ The `id_assertion_endpoint` reveals to the IdP who the RP is (e.g. through the C
 
 The accounts endpoint is the same as in vanilla FedCM.
 
-When the user picks an account, the browser generates a new key pair, and sends the `vc_issuance_endpoint` the issuance request of [User Info Verifiable Credentials](draft-goto-userinfo-vc.md): a JSON body with the `format` and the `account_id`, signed with the key pair as in the Email Verification Protocol, and with the user's cookies:
+When the user picks an account, the browser generates a new key pair, and sends the `vc_issuance_endpoint` the issuance request of [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html): a JSON body with the `format` and the `account_id`, signed with the key pair as in the Email Verification Protocol, and with the user's cookies:
 
 ```
 POST /issue HTTP/1.1
@@ -201,7 +201,7 @@ The issuer returns `{"token": "..."}` (or uses the Continuation API with `contin
 
 ## The Browser as a Holder
 
-When the browser gets the token, it verifies it as described in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md) (that it's of the format it asked for, bound to its key, and signed by the issuer), so that it never gives the verifier a token that the verifier would reject.
+When the browser gets the token, it verifies it as described in [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html) (that it's of the format it asked for, bound to its key, and signed by the issuer), so that it never gives the verifier a token that the verifier would reject.
 
 Then, it goes over the [Fields](https://github.com/w3c-fedid/custom-requests/issues/4) that were requested and only releases the disclosures that were (a) requested by the verifier and (b) acknowledged by the user, binds them to the verifier's origin and nonce with the key binding JWT, and throws away the key pair.
 
@@ -312,7 +312,7 @@ Can I play with this? Yes, instructions [here](https://github.com/w3c-fedid/dele
 
 # Open Questions
 
-This problem has a lot of design choices that we are still trying to understand. Here are a few open questions (questions about the token and the requests, such as error codes and algorithm negotiation, are tracked in [User Info Verifiable Credentials](draft-goto-userinfo-vc.md)):
+This problem has a lot of design choices that we are still trying to understand. Here are a few open questions (questions about the token and the requests, such as error codes and algorithm negotiation, are tracked in [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html)):
 
 ## Should the verifier be able to choose a format?
 
