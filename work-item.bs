@@ -366,7 +366,7 @@ To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} 
         |responseBody|.
     1. If the previous step threw an exception, set |sdJwt| to failure and return.
     1. If |json| has the token, where |format|'s [=format/issuance request=] defines (for example,
-        its `token` member for [[USERINFO-VC]], or its `issuance_token` member for [[EVP]]), set
+        its `issuance_token` member for [[USERINFO-VC]] and [[EVP]]), set
         |sdJwt| to it and return.
     1. [=converted to an IDL value|Convert=] |json| to an {{IdentityAssertionResponse}}, |result|.
         If that throws an exception, or |result|["{{IdentityAssertionResponse/error}}"]

@@ -1570,17 +1570,15 @@ Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="..."; \
 </li>
         <li id="section-5-7.3">Checks that the cookies represent a signed-in user who has the account that <code>account_id</code> identifies. If not, it returns an <code>authentication_required</code> error.<a href="#section-5-7.3" class="pilcrow">¶</a>
 </li>
-        <li id="section-5-7.4">Creates a token of the requested type, whose <code>cnf</code> claim contains the public key of the <code>Signature-Key</code> header, including its <code>alg</code> member, and returns it as the value of <code>token</code> in an <code>application/json</code> response:<a href="#section-5-7.4" class="pilcrow">¶</a>
+        <li id="section-5-7.4">Creates a token of the requested type, whose <code>cnf</code> claim contains the public key of the <code>Signature-Key</code> header, including its <code>alg</code> member, and returns it as the value of <code>issuance_token</code> in an <code>application/json</code> response, as in <span>[<a href="#EVP" class="cite xref">EVP</a>]</span>:<a href="#section-5-7.4" class="pilcrow">¶</a>
 </li>
       </ol>
 <div class="lang-json sourcecode" id="section-5-8">
-<pre>{"token":"eyJ0eXAiOiJ1c2VyaW5mbytqd3QiLCJhbGciOiJFUzI1NiJ9...~"}
+<pre>{"issuance_token":"eyJ0eXAiOiJ1c2VyaW5mbytqd3QiLCJhbGciOiJFUzI1NiJ9...~"}
 </pre><a href="#section-5-8" class="pilcrow">¶</a>
 </div>
 <p id="section-5-9">The issuer returns the error responses of <span>[<a href="#EVP" class="cite xref">EVP</a>]</span> (<code>invalid_request</code>, <code>invalid_signature</code>, <code>authentication_required</code>, and server errors), with the <code>account_id</code> member in place of the <code>email</code> member.<a href="#section-5-9" class="pilcrow">¶</a></p>
-<blockquote id="section-5-10">
-        <p id="section-5-10.1">Open Issue: <span>[<a href="#EVP" class="cite xref">EVP</a>]</span> returns the token in an <code>issuance_token</code> member. This document uses <code>token</code>, the member of FedCM's identity assertion response, so that a browser API built on FedCM can reuse its response handling, including the <code>continue_on</code> member, with which the issuer can show its own UI first. The two should align.<a href="#section-5-10.1" class="pilcrow">¶</a></p>
-</blockquote>
+<p id="section-5-10">A browser API built on FedCM (<span>[<a href="#FEDCM" class="cite xref">FEDCM</a>]</span>), such as <span>[<a href="#DELEGATION" class="cite xref">DELEGATION</a>]</span>, can also let the issuer respond with a <code>continue_on</code> member instead, to show its own UI first, as FedCM's identity assertion endpoint can.<a href="#section-5-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="token-types">

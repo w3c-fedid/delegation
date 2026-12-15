@@ -267,15 +267,15 @@ On receipt of an issuance request, the issuer:
 1. Verifies the request headers, the HTTP Message Signature, and the `Content-Digest`, as in the request verification of [@!EVP], with `webidentity` in place of `email-verification` as the expected `Sec-Fetch-Dest`.
 2. Verifies that `format` is one of its `formats` ((#issuer-metadata)), and that `account_id` is a valid account identifier for that token type. If not, it returns an `invalid_request` error.
 3. Checks that the cookies represent a signed-in user who has the account that `account_id` identifies. If not, it returns an `authentication_required` error.
-4. Creates a token of the requested type, whose `cnf` claim contains the public key of the `Signature-Key` header, including its `alg` member, and returns it as the value of `token` in an `application/json` response:
+4. Creates a token of the requested type, whose `cnf` claim contains the public key of the `Signature-Key` header, including its `alg` member, and returns it as the value of `issuance_token` in an `application/json` response, as in [@!EVP]:
 
 ```json
-{"token":"eyJ0eXAiOiJ1c2VyaW5mbytqd3QiLCJhbGciOiJFUzI1NiJ9...~"}
+{"issuance_token":"eyJ0eXAiOiJ1c2VyaW5mbytqd3QiLCJhbGciOiJFUzI1NiJ9...~"}
 ```
 
 The issuer returns the error responses of [@!EVP] (`invalid_request`, `invalid_signature`, `authentication_required`, and server errors), with the `account_id` member in place of the `email` member.
 
-> Open Issue: [@!EVP] returns the token in an `issuance_token` member. This document uses `token`, the member of FedCM's identity assertion response, so that a browser API built on FedCM can reuse its response handling, including the `continue_on` member, with which the issuer can show its own UI first. The two should align.
+A browser API built on FedCM ([@?FEDCM]), such as [@?DELEGATION], can also let the issuer respond with a `continue_on` member instead, to show its own UI first, as FedCM's identity assertion endpoint can.
 
 # Token Types {#token-types}
 

@@ -212,7 +212,7 @@ Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="...";alg="ES256"
 
 You'll note that nowhere in this request (headers or body) does the browser tell the issuer who the verifier is. Notably, `fields` isn't sent either: the issuer returns every claim it can as a selective disclosure, and the browser chooses which ones to disclose.
 
-The issuer returns `{"token": "..."}` (or uses the Continuation API with `continue_on`, or returns an `error`).
+The issuer returns `{"issuance_token": "..."}`, as in the Email Verification Protocol (or uses the Continuation API with `continue_on`, or returns an `error`).
 
 ## The Browser as a Holder
 
