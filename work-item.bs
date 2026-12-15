@@ -158,6 +158,15 @@ of Verifiable Credentials:
     challenge from it. Then it throws the key away.
 * The [=RP=] becomes the <dfn>verifier</dfn>. It verifies the token and the key binding.
 
+The changes to [[FEDCM]] are small, and late in its flow. Everything is as in [[FEDCM]] (fetching
+the [=config file=] and the accounts, showing the account chooser, and asking for the user's
+permission) until the user selects an account. Then, instead of fetching an identity assertion
+from the [=IDP=]'s [=identity assertion endpoint=], the user agent fetches a token from its
+[=VC issuance endpoint=], verifies it, and presents it to the [=RP=]
+([[#issuance-verification-presentation]]). The rest of this specification defines what that
+needs: the members that the [=config file=] gains, the nonce that the [=RP=] passes, the [=formats=]
+of the tokens, and what accounts carry ([[#api]]).
+
 This specification defines the browser API: how an [=RP=] asks for a token, and how the user agent
 gets it from the [=issuer=] and presents it. The tokens, the [=issuer metadata=], and the
 [=User Info VC issuance request|issuance request=] are defined by [[USERINFO-VC]], in the same way that the Email Verification
@@ -232,41 +241,216 @@ A change to an algorithm or definition in another specification.
 </div>
 
 <!-- ============================================================ -->
-# The API # {#api}
+# Changes to FedCM # {#fedcm-changes}
 <!-- ============================================================ -->
 
-## Requesting a delegated credential ## {#requesting}
-
-<span id="dom-identityproviderrequestoptions-format"></span>
-
-
-<xmp class="idl">
-partial dictionary IdentityProviderRequestOptions {
-  USVString nonce;
-};
-</xmp>
-
-<dl dfn-type="dict-member" dfn-for="IdentityProviderRequestOptions">
-    :   <dfn>nonce</dfn>
-    ::  A challenge from the [=RP=], which the user agent binds the presentation to. It is required
-        for a [=delegated config=], and is never sent to the [=IDP=].
-</dl>
-
-Note: In [[FEDCM]], an [=RP=] passes its nonce in {{IdentityProviderRequestOptions/params}}, which
-is sent to the [=identity assertion endpoint=]. For a [=delegated config=],
-{{IdentityProviderRequestOptions/params}} is never sent to the [=IDP=], because it could identify
-the [=RP=]. So the nonce needs its own member, which only the user agent reads.
+This specification changes [[FEDCM]] where it fetches an identity assertion, after the user selects
+an account: for an [=IDP=] whose [=config file=] has a [=VC issuance endpoint=], the user agent runs
+the algorithms of [[#issuance-verification-presentation]] instead. It also skips the two other
+requests that would reveal the [=RP=] to the [=IDP=]: the client metadata and the disconnect
+requests.
 
 <div class="monkeypatch">
-In [[FEDCM]], remove the `required` keyword from the {{IdentityProviderConfig/clientId}} member of
-{{IdentityProviderConfig}}. Every algorithm in [[FEDCM]] that reads
-{{IdentityProviderConfig/clientId}} MUST first check that the member [=map/exists=], and treat its
-absence as failure, unless the provider's [=config file=] is a [=delegated config=].
+In [=fetch an identity assertion=], insert the following steps at the beginning:
+
+1. If <var ignore>config</var> is a [=delegated config=]:
+    1. Let |result| be the result of [=fetch a delegated credential=] with the selected
+        {{IdentityProviderAccount}}, <var ignore>provider</var>, <var ignore>config</var>, and
+        <var ignore>globalObject</var>.
+    1. If |result| is failure, [=queue a global task=] on the [=DOM manipulation task source=]
+        given <var ignore>globalObject</var> to let <var ignore>error</var> be the result of
+        [=create an IdentityCredentialError=] given {} and <var ignore>globalObject</var>. Wait
+        for <var ignore>error</var> to be set, and return it.
+    1. Set <var ignore>tokenValue</var> to |result|'s first item and <var ignore>accountId</var>
+        to its second item, and continue with the step "If <var ignore>isAutoSelected</var> is
+        false, [=create a connection between the RP and the IdP account=]", skipping the steps in
+        between.
 
 </div>
 
-Note: An [=RP=] doesn't need to register with an [=issuer=] to get a [=delegated credential=],
-because the [=issuer=] never learns who the [=RP=] is.
+Note: The connection is stored only in the user agent's [=connected accounts set=]. The
+[=issuer=] doesn't learn about it.
+
+<div class="monkeypatch">
+In [=create an IdentityCredential=], in the step that sets
+<var ignore>clientMetadataMap</var>[<var ignore>configURL</var>] to the result of
+[=fetch the client metadata=], add the condition "and <var ignore>provider</var>'s [=config file=]
+is not a [=delegated config=]".
+
+</div>
+
+Note: Fetching the client metadata sends `client_id` to the [=IDP=], which would reveal the [=RP=].
+Without it, [=request permission to sign-up=] doesn't show the [=RP=]'s privacy policy or terms of
+service.
+
+Issue: Where should a [=verifier=]'s privacy policy and terms of service come from, if not from the
+[=IDP=]? For example, the [=RP=] could pass them itself.
+
+<div class="monkeypatch">
+In [=attempt to disconnect=], after the step that fetches the [=config file=] into
+<var ignore>config</var>, insert the following step:
+
+1. If <var ignore>config</var> is a [=delegated config=], [=remove all connections=] given the
+    embedder origin, the [=RP=] origin, and the [=IDP=] origin, as computed later in this
+    algorithm, [=resolve=] <var ignore>promise</var>, and return.
+
+</div>
+
+Note: The [=disconnect endpoint=] is never fetched for a [=delegated config=], because
+[=send a disconnect request=] sends `client_id` to the [=IDP=], and the [=IDP=] has nothing to
+disconnect: it never learned about the connection.
+
+<!-- ============================================================ -->
+# Issuance, verification and presentation # {#issuance-verification-presentation}
+<!-- ============================================================ -->
+
+<span id="processing-model"></span><span id="holder-section"></span><span id="holder-keys"></span><span id="verifying-issued"></span><span id="verify-an-issued-credential"></span>
+
+This section defines the algorithms that [[#fedcm-changes]] calls, and through which the user agent
+acts as the [=holder=]: it gets a token from the [=issuer=] (issuance), checks it (verification),
+and binds it to the [=RP=] (presentation).
+
+A <dfn>holder key</dfn> is a key pair that the user agent generates for a single
+[=format/issuance request=], such as an ECDSA key pair on the P-256 curve used with `ES256`. The user agent MUST
+generate a new [=holder key=] for each [=format/issuance request=], MUST NOT reveal its private key to
+anyone, and MUST discard its private key as soon as it has created the key binding.
+
+## Selecting a format ## {#selecting-a-format}
+
+<div algorithm>
+To <dfn>select a format</dfn> given an {{IdentityProviderAPIConfig}} |config|, run the following
+steps. This returns a [=format=] or failure.
+
+1. Let |formats| be |config|["{{IdentityProviderAPIConfig/formats}}"] if it [=map/exists=], and
+    « "`userinfo+jwt`" » otherwise.
+1. Return the first [=list/item=] of |formats| that the user agent supports, or failure if there is
+    none.
+
+</div>
+
+Note: An [=RP=] chooses the [=format=] it gets by choosing the config URL. An [=issuer=] that
+issues several [=formats=] can publish one [=config file=] per [=format=], for example
+`userinfo.json` with `"formats": ["userinfo+jwt"]` and `handle.json` with
+`"formats": ["hvt+jwt"]`.
+
+Issue: Should an [=RP=] be able to choose among several [=formats=] that one [=config file=]
+lists, for example with a `format` member of {{IdentityProviderRequestOptions}}?
+
+## Issuance ## {#fetching}
+
+<div algorithm>
+To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} |account|, an
+{{IdentityProviderRequestOptions}} |provider|, an {{IdentityProviderAPIConfig}} |config|, and a
+|globalObject|, run the following steps. This returns a [=tuple=] of (a [=string=] token, a
+[=string=] account ID), or failure.
+
+1. Let |accountId| be |account|["{{IdentityProviderAccount/id}}"].
+1. If |provider|["{{IdentityProviderRequestOptions/nonce}}"] doesn't [=map/exist=], return
+    failure.
+1. Let |format| be the result of [=select a format=] with |config|. If |format| is
+    failure, return failure.
+1. If |account|[|format|'s [=format/account ID member=]] doesn't [=map/exist=], return failure.
+1. Let |issuanceUrl| be the result of [=computing the manifest URL=] given |provider|,
+    |config|["{{IdentityProviderAPIConfig/vc_issuance_endpoint}}"], and |globalObject|. If
+    |issuanceUrl| is failure, return failure.
+1. Let |holderKey| be a new [=holder key=].
+1. Let |request| be |format|'s [=format/issuance request=] to |issuanceUrl|, for the account
+    identifier |account|[|format|'s [=format/account ID member=]], signed with |holderKey|, as a
+    new [=request=] whose [=request/client=] is null, whose [=request/origin=] is a new
+    [=opaque origin=], whose [=request/referrer policy=] is "`no-referrer`", whose
+    [=request/credentials mode=] is "`include`", whose [=request/mode=] is "`no-cors`", whose
+    [=request/redirect mode=] is "`error`", whose [=request/service-workers mode=] is "`none`",
+    and whose [=request/destination=], headers, and body are the ones that the
+    [=format/issuance request=] defines.
+1. Let |sdJwt| be null.
+1. [=Fetch request=] with |request| and |globalObject|, and with <var ignore>processResponseConsumeBody</var>
+    set to the following steps given a [=response=] |response| and |responseBody|:
+    1. If |responseBody| is null or failure, or |response|'s [=response/status=] is not an
+        [=ok status=], set |sdJwt| to failure and return.
+    1. Let |json| be the result of [=extract the JSON fetch response=] from |response| and
+        |responseBody|.
+    1. If the previous step threw an exception, set |sdJwt| to failure and return.
+    1. If |json| has the token, where |format|'s [=format/issuance request=] defines (for example,
+        its `token` member for [[USERINFO-VC]], or its `issuance_token` member for [[EVP]]), set
+        |sdJwt| to it and return.
+    1. [=converted to an IDL value|Convert=] |json| to an {{IdentityAssertionResponse}}, |result|.
+        If that throws an exception, or |result|["{{IdentityAssertionResponse/error}}"]
+        [=map/exists=], set |sdJwt| to failure and return.
+    1. If |result|["{{IdentityAssertionResponse/continue_on}}"] [=map/exists=], run these steps
+        [=in parallel=]:
+        1. Let |continueOnUrl| be the result of running [=parse url=] with
+            |result|["{{IdentityAssertionResponse/continue_on}}"] and |globalObject|.
+        1. If |continueOnUrl| is failure, or it is not [=same origin=] with |issuanceUrl|, set
+            |sdJwt| to failure and return.
+        1. Let |tokenPair| be the result of [=show a continuation dialog=] with |continueOnUrl|.
+        1. If |tokenPair| is failure, set |sdJwt| to failure and return.
+        1. Set |sdJwt| to the first entry of |tokenPair|. If the second entry of |tokenPair| is not
+            null, set |accountId| to it.
+    1. Otherwise, set |sdJwt| to failure.
+1. Wait for |sdJwt| to be set.
+1. If |sdJwt| is failure or is not a [=string=], return failure.
+1. If [=verify a delegated credential=] with |sdJwt|, |format|, |holderKey|, |account|, and
+    |config| returns failure, discard |holderKey|'s private key, and return failure.
+1. Let |token| be the result of [=present a delegated credential=] with |sdJwt|, |holderKey|,
+    |provider|, and |globalObject|.
+1. Discard |holderKey|'s private key.
+1. If |token| is failure, return failure.
+1. Return (|token|, |accountId|).
+
+</div>
+
+Issue: The continuation dialog is opened from the [=RP=]'s page. Check that nothing in it (for
+example, the opener or the referrer) reveals the [=RP=] to the [=issuer=].
+
+## Verification ## {#verification-section}
+
+<div algorithm>
+To <dfn>verify a delegated credential</dfn> given a [=string=] |sdJwt|, a [=format=] |format|, a
+[=holder key=] |holderKey|, an {{IdentityProviderAccount}} |account|, and an
+{{IdentityProviderAPIConfig}} |config|, run |format|'s [=format/verification=] on |sdJwt| as the
+holder, with the public key of |holderKey| and |account|, using |config|["{{IdentityProviderAPIConfig/jwks_uri}}"]
+for the [=issuer=]'s keys where the [=format/verification=] doesn't say otherwise. Return success if
+it succeeds, and failure otherwise.
+
+</div>
+
+Note: The user agent verifies a token before presenting it, so that it never gives the [=RP=] a
+token that the [=RP=] would reject. The [=RP=] still verifies it itself ([[#verifier-processing]]).
+
+## Presentation ## {#presenting}
+
+<div algorithm>
+To <dfn>present a delegated credential</dfn> given a [=string=] |sdJwt|, a [=holder key=]
+|holderKey|, an {{IdentityProviderRequestOptions}} |provider|, and a |globalObject|, run the
+following steps. This returns a [=string=] or failure.
+
+1. Let |fields| be |provider|["{{IdentityProviderRequestOptions/fields}}"] if it [=map/exists=],
+    and « "`name`", "`email`", "`picture`" » otherwise.
+1. Let |selected| be the disclosures of |sdJwt| whose claim name is in the
+    [=list of recognized fields=] and in |fields|.
+1. Return the result of [=disclosure and key binding=] of [[USERINFO-VC]] on |sdJwt|, keeping only
+    |selected|, signed with |holderKey|, with the [=ASCII serialization of an origin|serialization=]
+    of |globalObject|'s [=associated Document=]'s [=Document/origin=] as the audience, and
+    |provider|["{{IdentityProviderRequestOptions/nonce}}"] as the nonce.
+
+</div>
+
+Note: [=Fetch an identity assertion=] is only reached after the user agreed to share the [=RP=]'s
+{{IdentityProviderRequestOptions/fields}}, or after an earlier sign-in that
+[=create a connection between the RP and the IdP account|connected=] the account to the [=RP=].
+The user agent never discloses more than the fields the [=RP=] requested.
+
+Issue: When the user agent doesn't ask for permission (for example, for a returning user), should
+the user agent disclose the fields that the user agreed to share last time, rather than the fields
+that the [=RP=] requests now?
+
+<!-- ============================================================ -->
+# Config files, requests, formats and accounts # {#api}
+<!-- ============================================================ -->
+
+The algorithms of [[#issuance-verification-presentation]] need the following changes: members that
+the [=config file=] gains, a nonce that the [=RP=] passes, the [=formats=] of the tokens, and what
+accounts carry.
 
 ## The config file ## {#config-file-section}
 
@@ -367,6 +551,39 @@ identifier, an [=/origin=]), or failure.
 Note: Because the syntaxes of email addresses, domain handles, and URL handles are mutually
 exclusive, at most one [=format/issuer discovery=] accepts a given input.
 
+## The nonce ## {#requesting}
+
+<span id="dom-identityproviderrequestoptions-format"></span>
+
+
+<xmp class="idl">
+partial dictionary IdentityProviderRequestOptions {
+  USVString nonce;
+};
+</xmp>
+
+<dl dfn-type="dict-member" dfn-for="IdentityProviderRequestOptions">
+    :   <dfn>nonce</dfn>
+    ::  A challenge from the [=RP=], which the user agent binds the presentation to. It is required
+        for a [=delegated config=], and is never sent to the [=IDP=].
+</dl>
+
+Note: In [[FEDCM]], an [=RP=] passes its nonce in {{IdentityProviderRequestOptions/params}}, which
+is sent to the [=identity assertion endpoint=]. For a [=delegated config=],
+{{IdentityProviderRequestOptions/params}} is never sent to the [=IDP=], because it could identify
+the [=RP=]. So the nonce needs its own member, which only the user agent reads.
+
+<div class="monkeypatch">
+In [[FEDCM]], remove the `required` keyword from the {{IdentityProviderConfig/clientId}} member of
+{{IdentityProviderConfig}}. Every algorithm in [[FEDCM]] that reads
+{{IdentityProviderConfig/clientId}} MUST first check that the member [=map/exists=], and treat its
+absence as failure, unless the provider's [=config file=] is a [=delegated config=].
+
+</div>
+
+Note: An [=RP=] doesn't need to register with an [=issuer=] to get a [=delegated credential=],
+because the [=issuer=] never learns who the [=RP=] is.
+
 ## Accounts ## {#accounts}
 
 <xmp class="idl">
@@ -399,188 +616,6 @@ In [=filter accounts=], insert the following step before the step that returns
     of the [=format=] that [=select a format=] returns for it.
 
 </div>
-
-<!-- ============================================================ -->
-# Browser processing model # {#processing-model}
-
-<span id="holder-section"></span><span id="holder-keys"></span><span id="verifying-issued"></span><span id="verify-an-issued-credential"></span>
-
-<!-- ============================================================ -->
-
-This section defines how the user agent acts as the [=holder=].
-
-A <dfn>holder key</dfn> is a key pair that the user agent generates for a single
-[=format/issuance request=], such as an ECDSA key pair on the P-256 curve used with `ES256`. The user agent MUST
-generate a new [=holder key=] for each [=format/issuance request=], MUST NOT reveal its private key to
-anyone, and MUST discard its private key as soon as it has created the key binding.
-
-## Selecting a format ## {#selecting-a-format}
-
-<div algorithm>
-To <dfn>select a format</dfn> given an {{IdentityProviderAPIConfig}} |config|, run the following
-steps. This returns a [=format=] or failure.
-
-1. Let |formats| be |config|["{{IdentityProviderAPIConfig/formats}}"] if it [=map/exists=], and
-    « "`userinfo+jwt`" » otherwise.
-1. Return the first [=list/item=] of |formats| that the user agent supports, or failure if there is
-    none.
-
-</div>
-
-Note: An [=RP=] chooses the [=format=] it gets by choosing the config URL. An [=issuer=] that
-issues several [=formats=] can publish one [=config file=] per [=format=], for example
-`userinfo.json` with `"formats": ["userinfo+jwt"]` and `handle.json` with
-`"formats": ["hvt+jwt"]`.
-
-Issue: Should an [=RP=] be able to choose among several [=formats=] that one [=config file=]
-lists, for example with a `format` member of {{IdentityProviderRequestOptions}}?
-
-## Fetching a delegated credential ## {#fetching}
-
-<div algorithm>
-To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} |account|, an
-{{IdentityProviderRequestOptions}} |provider|, an {{IdentityProviderAPIConfig}} |config|, and a
-|globalObject|, run the following steps. This returns a [=tuple=] of (a [=string=] token, a
-[=string=] account ID), or failure.
-
-1. Let |accountId| be |account|["{{IdentityProviderAccount/id}}"].
-1. If |provider|["{{IdentityProviderRequestOptions/nonce}}"] doesn't [=map/exist=], return
-    failure.
-1. Let |format| be the result of [=select a format=] with |config|. If |format| is
-    failure, return failure.
-1. If |account|[|format|'s [=format/account ID member=]] doesn't [=map/exist=], return failure.
-1. Let |issuanceUrl| be the result of [=computing the manifest URL=] given |provider|,
-    |config|["{{IdentityProviderAPIConfig/vc_issuance_endpoint}}"], and |globalObject|. If
-    |issuanceUrl| is failure, return failure.
-1. Let |holderKey| be a new [=holder key=].
-1. Let |request| be |format|'s [=format/issuance request=] to |issuanceUrl|, for the account
-    identifier |account|[|format|'s [=format/account ID member=]], signed with |holderKey|, as a
-    new [=request=] whose [=request/client=] is null, whose [=request/origin=] is a new
-    [=opaque origin=], whose [=request/referrer policy=] is "`no-referrer`", whose
-    [=request/credentials mode=] is "`include`", whose [=request/mode=] is "`no-cors`", whose
-    [=request/redirect mode=] is "`error`", whose [=request/service-workers mode=] is "`none`",
-    and whose [=request/destination=], headers, and body are the ones that the
-    [=format/issuance request=] defines.
-1. Let |sdJwt| be null.
-1. [=Fetch request=] with |request| and |globalObject|, and with <var ignore>processResponseConsumeBody</var>
-    set to the following steps given a [=response=] |response| and |responseBody|:
-    1. If |responseBody| is null or failure, or |response|'s [=response/status=] is not an
-        [=ok status=], set |sdJwt| to failure and return.
-    1. Let |json| be the result of [=extract the JSON fetch response=] from |response| and
-        |responseBody|.
-    1. If the previous step threw an exception, set |sdJwt| to failure and return.
-    1. If |json| has the token, where |format|'s [=format/issuance request=] defines (for example,
-        its `token` member for [[USERINFO-VC]], or its `issuance_token` member for [[EVP]]), set
-        |sdJwt| to it and return.
-    1. [=converted to an IDL value|Convert=] |json| to an {{IdentityAssertionResponse}}, |result|.
-        If that throws an exception, or |result|["{{IdentityAssertionResponse/error}}"]
-        [=map/exists=], set |sdJwt| to failure and return.
-    1. If |result|["{{IdentityAssertionResponse/continue_on}}"] [=map/exists=], run these steps
-        [=in parallel=]:
-        1. Let |continueOnUrl| be the result of running [=parse url=] with
-            |result|["{{IdentityAssertionResponse/continue_on}}"] and |globalObject|.
-        1. If |continueOnUrl| is failure, or it is not [=same origin=] with |issuanceUrl|, set
-            |sdJwt| to failure and return.
-        1. Let |tokenPair| be the result of [=show a continuation dialog=] with |continueOnUrl|.
-        1. If |tokenPair| is failure, set |sdJwt| to failure and return.
-        1. Set |sdJwt| to the first entry of |tokenPair|. If the second entry of |tokenPair| is not
-            null, set |accountId| to it.
-    1. Otherwise, set |sdJwt| to failure.
-1. Wait for |sdJwt| to be set.
-1. If |sdJwt| is failure or is not a [=string=], return failure.
-1. Run |format|'s [=format/verification=] on |sdJwt| as the holder, with the public key of
-    |holderKey| and |account|, using the {{IdentityProviderAPIConfig/jwks_uri}} of |config| for the
-    [=issuer=]'s keys where the [=format/verification=] doesn't say otherwise. If it fails, discard
-    |holderKey|'s private key, and return failure.
-1. Let |token| be the result of [=present a delegated credential=] with |sdJwt|, |holderKey|,
-    |provider|, and |globalObject|.
-1. Discard |holderKey|'s private key.
-1. If |token| is failure, return failure.
-1. Return (|token|, |accountId|).
-
-</div>
-
-Issue: The continuation dialog is opened from the [=RP=]'s page. Check that nothing in it (for
-example, the opener or the referrer) reveals the [=RP=] to the [=issuer=].
-
-## Presenting a delegated credential ## {#presenting}
-
-<div algorithm>
-To <dfn>present a delegated credential</dfn> given a [=string=] |sdJwt|, a [=holder key=]
-|holderKey|, an {{IdentityProviderRequestOptions}} |provider|, and a |globalObject|, run the
-following steps. This returns a [=string=] or failure.
-
-1. Let |fields| be |provider|["{{IdentityProviderRequestOptions/fields}}"] if it [=map/exists=],
-    and « "`name`", "`email`", "`picture`" » otherwise.
-1. Let |selected| be the disclosures of |sdJwt| whose claim name is in the
-    [=list of recognized fields=] and in |fields|.
-1. Return the result of [=disclosure and key binding=] of [[USERINFO-VC]] on |sdJwt|, keeping only
-    |selected|, signed with |holderKey|, with the [=ASCII serialization of an origin|serialization=]
-    of |globalObject|'s [=associated Document=]'s [=Document/origin=] as the audience, and
-    |provider|["{{IdentityProviderRequestOptions/nonce}}"] as the nonce.
-
-</div>
-
-Note: [=Fetch an identity assertion=] is only reached after the user agreed to share the [=RP=]'s
-{{IdentityProviderRequestOptions/fields}}, or after an earlier sign-in that
-[=create a connection between the RP and the IdP account|connected=] the account to the [=RP=].
-The user agent never discloses more than the fields the [=RP=] requested.
-
-Issue: When the user agent doesn't ask for permission (for example, for a returning user), should
-the user agent disclose the fields that the user agreed to share last time, rather than the fields
-that the [=RP=] requests now?
-
-## Changes to FedCM ## {#fedcm-changes}
-
-<div class="monkeypatch">
-In [=fetch an identity assertion=], insert the following steps at the beginning:
-
-1. If <var ignore>config</var> is a [=delegated config=]:
-    1. Let |result| be the result of [=fetch a delegated credential=] with the selected
-        {{IdentityProviderAccount}}, <var ignore>provider</var>, <var ignore>config</var>, and
-        <var ignore>globalObject</var>.
-    1. If |result| is failure, [=queue a global task=] on the [=DOM manipulation task source=]
-        given <var ignore>globalObject</var> to let <var ignore>error</var> be the result of
-        [=create an IdentityCredentialError=] given {} and <var ignore>globalObject</var>. Wait
-        for <var ignore>error</var> to be set, and return it.
-    1. Set <var ignore>tokenValue</var> to |result|'s first item and <var ignore>accountId</var>
-        to its second item, and continue with the step "If <var ignore>isAutoSelected</var> is
-        false, [=create a connection between the RP and the IdP account=]", skipping the steps in
-        between.
-
-</div>
-
-Note: The connection is stored only in the user agent's [=connected accounts set=]. The
-[=issuer=] doesn't learn about it.
-
-<div class="monkeypatch">
-In [=create an IdentityCredential=], in the step that sets
-<var ignore>clientMetadataMap</var>[<var ignore>configURL</var>] to the result of
-[=fetch the client metadata=], add the condition "and <var ignore>provider</var>'s [=config file=]
-is not a [=delegated config=]".
-
-</div>
-
-Note: Fetching the client metadata sends `client_id` to the [=IDP=], which would reveal the [=RP=].
-Without it, [=request permission to sign-up=] doesn't show the [=RP=]'s privacy policy or terms of
-service.
-
-Issue: Where should a [=verifier=]'s privacy policy and terms of service come from, if not from the
-[=IDP=]? For example, the [=RP=] could pass them itself.
-
-<div class="monkeypatch">
-In [=attempt to disconnect=], after the step that fetches the [=config file=] into
-<var ignore>config</var>, insert the following step:
-
-1. If <var ignore>config</var> is a [=delegated config=], [=remove all connections=] given the
-    embedder origin, the [=RP=] origin, and the [=IDP=] origin, as computed later in this
-    algorithm, [=resolve=] <var ignore>promise</var>, and return.
-
-</div>
-
-Note: The [=disconnect endpoint=] is never fetched for a [=delegated config=], because
-[=send a disconnect request=] sends `client_id` to the [=IDP=], and the [=IDP=] has nothing to
-disconnect: it never learned about the connection.
 
 <!-- ============================================================ -->
 # Verifier processing model # {#verifier-processing}
