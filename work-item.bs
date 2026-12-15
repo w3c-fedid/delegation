@@ -254,9 +254,10 @@ requests.
 In [=fetch an identity assertion=], insert the following steps at the beginning:
 
 1. If <var ignore>config</var> is a [=delegated config=]:
-    1. Let |result| be the result of [=fetch a delegated credential=] with the selected
-        {{IdentityProviderAccount}}, <var ignore>provider</var>, <var ignore>config</var>, and
-        <var ignore>globalObject</var>.
+    1. Let |format| be the result of [=select a format=] with <var ignore>config</var>.
+    1. Let |result| be failure if |format| is failure, and otherwise the result of
+        [=fetch a delegated credential=] with the selected {{IdentityProviderAccount}}, |format|,
+        <var ignore>provider</var>, <var ignore>config</var>, and <var ignore>globalObject</var>.
     1. If |result| is failure, [=queue a global task=] on the [=DOM manipulation task source=]
         given <var ignore>globalObject</var> to let <var ignore>error</var> be the result of
         [=create an IdentityCredentialError=] given {} and <var ignore>globalObject</var>. Wait
@@ -318,13 +319,9 @@ anyone, and MUST discard its private key as soon as it has created the key bindi
 ## Selecting a format ## {#selecting-a-format}
 
 <div algorithm>
-To <dfn>select a format</dfn> given an {{IdentityProviderAPIConfig}} |config|, run the following
-steps. This returns a [=format=] or failure.
-
-1. Let |formats| be |config|["{{IdentityProviderAPIConfig/formats}}"] if it [=map/exists=], and
-    « "`userinfo+jwt`" » otherwise.
-1. Return the first [=list/item=] of |formats| that the user agent supports, or failure if there is
-    none.
+To <dfn>select a format</dfn> given a [=delegated config=] |config|, return the first
+[=list/item=] of |config|["{{IdentityProviderAPIConfig/formats}}"] that the user agent supports, or
+failure if there is none.
 
 </div>
 
@@ -339,16 +336,14 @@ lists, for example with a `format` member of {{IdentityProviderRequestOptions}}?
 ## Issuance ## {#fetching}
 
 <div algorithm>
-To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} |account|, an
-{{IdentityProviderRequestOptions}} |provider|, an {{IdentityProviderAPIConfig}} |config|, and a
+To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} |account|, a
+[=format=] |format|, an {{IdentityProviderRequestOptions}} |provider|, an {{IdentityProviderAPIConfig}} |config|, and a
 |globalObject|, run the following steps. This returns a [=tuple=] of (a [=string=] token, a
 [=string=] account ID), or failure.
 
 1. Let |accountId| be |account|["{{IdentityProviderAccount/id}}"].
 1. If |provider|["{{IdentityProviderRequestOptions/nonce}}"] doesn't [=map/exist=], return
     failure.
-1. Let |format| be the result of [=select a format=] with |config|. If |format| is
-    failure, return failure.
 1. If |account|[|format|'s [=format/account ID member=]] doesn't [=map/exist=], return failure.
 1. Let |issuanceUrl| be the result of [=computing the manifest URL=] given |provider|,
     |config|["{{IdentityProviderAPIConfig/vc_issuance_endpoint}}"], and |globalObject|. If
@@ -473,9 +468,10 @@ partial dictionary IdentityProviderAPIConfig {
 </dl>
 
 The <dfn>VC issuance endpoint</dfn> is the URL in
-{{IdentityProviderAPIConfig/vc_issuance_endpoint}}. A [=config file=] that has one is a
-<dfn>delegated config</dfn>. If a [=config file=] has both a
-{{IdentityProviderAPIConfig/vc_issuance_endpoint}} and an
+{{IdentityProviderAPIConfig/vc_issuance_endpoint}}. A [=config file=] that has both a
+{{IdentityProviderAPIConfig/vc_issuance_endpoint}} and {{IdentityProviderAPIConfig/formats}} is a
+<dfn>delegated config</dfn>. A [=config file=] that doesn't have both isn't a [=delegated config=],
+and the user agent uses it as [[FEDCM]] does. If a [=delegated config=] also has an
 {{IdentityProviderAPIConfig/id_assertion_endpoint}}, the
 {{IdentityProviderAPIConfig/vc_issuance_endpoint}} is used.
 
@@ -486,9 +482,9 @@ In [[FEDCM]], remove the `required` keyword from the
 In [=fetch the config file=], after the step that converts the response to an
 {{IdentityProviderAPIConfig}} stored in <var ignore>config</var>, add the following step:
 
-1. If neither <var ignore>config</var>["{{IdentityProviderAPIConfig/id_assertion_endpoint}}"] nor
-    <var ignore>config</var>["{{IdentityProviderAPIConfig/vc_issuance_endpoint}}"]
-    [=map/exists=], set <var ignore>config</var> to failure.
+1. If <var ignore>config</var>["{{IdentityProviderAPIConfig/id_assertion_endpoint}}"] doesn't
+    [=map/exist=], and <var ignore>config</var> isn't a [=delegated config=], set
+    <var ignore>config</var> to failure.
 
 </div>
 
@@ -611,9 +607,9 @@ identifier.
 In [=filter accounts=], insert the following step before the step that returns
 <var ignore>accountList</var>:
 
-1. If the provider's [=config file=] is a [=delegated config=], remove from
-    <var ignore>accountList</var> every account that doesn't have the [=format/account ID member=]
-    of the [=format=] that [=select a format=] returns for it.
+1. If the provider's [=config file=] is a [=delegated config=], and [=select a format=] doesn't
+    return failure for it, remove from <var ignore>accountList</var> every account that doesn't have
+    that [=format=]'s [=format/account ID member=].
 
 </div>
 

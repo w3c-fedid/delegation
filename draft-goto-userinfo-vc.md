@@ -207,7 +207,7 @@ The metadata is a JSON object with the following members:
 - `issuer` (REQUIRED in `$ISSUER/.well-known/web-identity`): The issuer identifier. It MUST be identical to the issuer identifier that the document was fetched under, and a party that fetches the document MUST reject it if it is not (as in Section 3.3 of [@!RFC8414]).
 - `vc_issuance_endpoint` (REQUIRED): The URL of the issuer's issuance endpoint ((#issuance-request)). It MUST be an `https` URL that is same site with the issuer identifier, so that the issuance request carries the cookies of the issuer's site.
 - `jwks_uri` (REQUIRED): The URL of the issuer's JSON Web Key Set ([@!RFC7517]), used to verify its tokens.
-- `formats` (OPTIONAL): The token types ((#token-types)) that the issuer issues, in its order of preference. If absent, it is `["userinfo+jwt"]`.
+- `formats` (REQUIRED): The token types ((#token-types)) that the issuer issues, in its order of preference, such as `["userinfo+jwt"]`.
 - `signing_alg_values_supported` (OPTIONAL): As defined by [@!EVP].
 
 The document can have other members, such as those of FedCM, which this document ignores.
