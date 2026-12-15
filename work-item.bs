@@ -86,7 +86,7 @@ spec: fedcm; urlPrefix: https://w3c-fedid.github.io/FedCM/
 spec: userinfo-vc; urlPrefix: https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html
     type: dfn
         text: issuer metadata; url: issuer-metadata
-        text: issuance request; url: issuance-request
+        text: User Info VC issuance request; url: issuance-request
         text: token type; url: token-types
         text: User Info VC; url: userinfo-vc
         text: token verification; url: token-verification
@@ -95,12 +95,14 @@ spec: userinfo-vc; urlPrefix: https://w3c-fedid.github.io/delegation/draft-goto-
 spec: evp; urlPrefix: https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html
     type: dfn
         text: EVP issuer discovery; url: name-issuer-discovery
+        text: EVP token request; url: name-token-request
         text: EVT verification; url: name-evt-verification
 spec: hvp; urlPrefix: https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html
     type: dfn
         text: HVP parsing; url: parsing
         text: HVP resolution; url: resolution
         text: HVT verification; url: hvt-verification
+        text: HVT request; url: token-request-details
 spec: url-handles; urlPrefix: https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html
     type: dfn
         text: URL handle parsing; url: parsing
@@ -158,7 +160,7 @@ of Verifiable Credentials:
 
 This specification defines the browser API: how an [=RP=] asks for a token, and how the user agent
 gets it from the [=issuer=] and presents it. The tokens, the [=issuer metadata=], and the
-[=issuance request=] are defined by [[USERINFO-VC]], in the same way that the Email Verification
+[=User Info VC issuance request|issuance request=] are defined by [[USERINFO-VC]], in the same way that the Email Verification
 API defines how a website asks for an email verification token, and the Email Verification
 Protocol [[EVP]] defines the token and the requests.
 
@@ -174,7 +176,7 @@ email address.
     [=config file=].
 1. An [=RP=] passes the config URL of such a [=config file=], and a nonce.
 1. The flow is the same as in [[FEDCM]] until the user selects an account. Then the user agent
-    generates an ephemeral key pair, the [=holder key=], and sends the [=issuance request=] to the
+    generates an ephemeral key pair, the [=holder key=], and sends the [=format/issuance request=] to the
     [=VC issuance endpoint=]. The request names the [=format=] and the account, is signed with the
     [=holder key=], and has the user's cookies, but nothing that identifies the [=RP=].
 1. The [=issuer=] returns a token of that [=format=], bound to the [=holder key=].
@@ -316,10 +318,13 @@ knows:
 
 * its <span id="format-identifier-member"></span><dfn for=format>account ID member</dfn>: the
     {{IdentityProviderAccount}} member that identifies the account. The user agent sends its value
-    as the account identifier of the [=issuance request=], and doesn't offer the accounts that
+    as the account identifier of the [=format/issuance request=], and doesn't offer the accounts that
     don't have it. For the [=formats=] that vouch for an identifier, such as an email address or a
     handle, it is that identifier, which the [=RP=] learns, and which the user agent shows in the
     account chooser so that the user knows;
+* its <dfn for=format>issuance request</dfn>: the request that the user agent sends to the
+    [=VC issuance endpoint=] to get a token of this [=format=], as the [=format=]'s document
+    defines it, including its headers, its body, and where its response has the token;
 * its <dfn for=format>verification</dfn>: the steps that the user agent runs, as the holder, to
     verify a token of this [=format=], including checking that the [=issuer=] is an authority for
     its claims; and
@@ -331,21 +336,16 @@ knows:
 This specification defines the user agent's support for the following [=formats=]:
 
 <table class="data">
-<thead><tr><th>[=Format=]<th>Defined by<th>[=format/Account ID member=]<th>[=format/Verification=]<th>[=format/Issuer discovery=]
+<thead><tr><th>[=Format=]<th>Defined by<th>[=format/Account ID member=]<th>[=format/Issuance request=]<th>[=format/Verification=]<th>[=format/Issuer discovery=]
 <tbody>
-<tr><td>`userinfo+jwt`<td>[[USERINFO-VC]]<td>{{IdentityProviderAccount/id}}<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is empty<td>None
-<tr><td>`evt+jwt`<td>[[EVP]]<td>{{IdentityProviderAccount/email}}<td>The [=EVT verification=] of [[EVP]], which checks the email domain's DNS delegation to `iss`<td>The [=EVP issuer discovery=] of the typed email address
-<tr><td>`hvt+jwt`<td>[[HVP]]<td>{{IdentityProviderAccount/handle}}<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is the [=HVT verification=] of [[HVP]], which resolves the handle<td>[=HVP parsing|Parse=] the typed handle, and take the authorized issuer of its [=HVP resolution=]
-<tr><td>`uvt+jwt`<td>[[URL-HANDLES]]<td>{{IdentityProviderAccount/handle}}<td>As for `hvt+jwt`, with the [=URL handle resolution=] of [[URL-HANDLES]]<td>[=URL handle parsing|Parse=] the typed URL, and take the authorized issuer of its [=URL handle resolution=]
+<tr><td>`userinfo+jwt`<td>[[USERINFO-VC]]<td>{{IdentityProviderAccount/id}}<td>The [=User Info VC issuance request|issuance request=] of [[USERINFO-VC]]<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is empty<td>None
+<tr><td>`evt+jwt`<td>[[EVP]]<td>{{IdentityProviderAccount/email}}<td>The [=EVP token request=] of [[EVP]]<td>The [=EVT verification=] of [[EVP]], which checks the email domain's DNS delegation to `iss`<td>The [=EVP issuer discovery=] of the typed email address
+<tr><td>`hvt+jwt`<td>[[HVP]]<td>{{IdentityProviderAccount/handle}}<td>The [=HVT request=] of [[HVP]], which is the [=User Info VC issuance request|issuance request=] of [[USERINFO-VC]]<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is the [=HVT verification=] of [[HVP]], which resolves the handle<td>[=HVP parsing|Parse=] the typed handle, and take the authorized issuer of its [=HVP resolution=]
+<tr><td>`uvt+jwt`<td>[[URL-HANDLES]]<td>{{IdentityProviderAccount/handle}}<td>As for `hvt+jwt`<td>As for `hvt+jwt`, with the [=URL handle resolution=] of [[URL-HANDLES]]<td>[=URL handle parsing|Parse=] the typed URL, and take the authorized issuer of its [=URL handle resolution=]
 </table>
 
 Specifications can add support for other [=formats=]. Username handles [[HVP]] (`usvt+jwt`) are
 deferred.
-
-Issue: [[EVP]]'s own token request has an `email` member, is sent with
-`Sec-Fetch-Dest: email-verification`, and returns an `issuance_token`, whereas this specification
-sends the [=issuance request=] of [[USERINFO-VC]] for `evt+jwt` too, with the email address as the
-`account_id`. The two should align.
 
 Note: The user agent doesn't run the [=format/verification=] of the identifiers of the accounts
 before showing the account chooser, which would add latency for every account. It runs it on the
@@ -409,9 +409,9 @@ In [=filter accounts=], insert the following step before the step that returns
 
 This section defines how the user agent acts as the [=holder=].
 
-A <dfn>holder key</dfn> is a key pair that the user agent generates for a single [=issuance
-request=], such as an ECDSA key pair on the P-256 curve used with `ES256`. The user agent MUST
-generate a new [=holder key=] for each [=issuance request=], MUST NOT reveal its private key to
+A <dfn>holder key</dfn> is a key pair that the user agent generates for a single
+[=format/issuance request=], such as an ECDSA key pair on the P-256 curve used with `ES256`. The user agent MUST
+generate a new [=holder key=] for each [=format/issuance request=], MUST NOT reveal its private key to
 anyone, and MUST discard its private key as soon as it has created the key binding.
 
 ## Selecting a format ## {#selecting-a-format}
@@ -453,13 +453,14 @@ To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} 
     |config|["{{IdentityProviderAPIConfig/vc_issuance_endpoint}}"], and |globalObject|. If
     |issuanceUrl| is failure, return failure.
 1. Let |holderKey| be a new [=holder key=].
-1. Let |request| be the [=issuance request=] of [[USERINFO-VC]] to |issuanceUrl|, for |format| and
-    the account identifier |account|[|format|'s [=format/account ID member=]], signed with
-    |holderKey|, as a new [=request=] whose [=request/client=] is null, whose
-    [=request/destination=] is "`webidentity`", whose [=request/origin=] is a new [=opaque
-    origin=], whose [=request/referrer policy=] is "`no-referrer`", whose [=request/credentials
-    mode=] is "`include`", whose [=request/mode=] is "`no-cors`", whose [=request/redirect mode=]
-    is "`error`", and whose [=request/service-workers mode=] is "`none`".
+1. Let |request| be |format|'s [=format/issuance request=] to |issuanceUrl|, for the account
+    identifier |account|[|format|'s [=format/account ID member=]], signed with |holderKey|, as a
+    new [=request=] whose [=request/client=] is null, whose [=request/origin=] is a new
+    [=opaque origin=], whose [=request/referrer policy=] is "`no-referrer`", whose
+    [=request/credentials mode=] is "`include`", whose [=request/mode=] is "`no-cors`", whose
+    [=request/redirect mode=] is "`error`", whose [=request/service-workers mode=] is "`none`",
+    and whose [=request/destination=], headers, and body are the ones that the
+    [=format/issuance request=] defines.
 1. Let |sdJwt| be null.
 1. [=Fetch request=] with |request| and |globalObject|, and with <var ignore>processResponseConsumeBody</var>
     set to the following steps given a [=response=] |response| and |responseBody|:
@@ -467,12 +468,13 @@ To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} 
         [=ok status=], set |sdJwt| to failure and return.
     1. Let |json| be the result of [=extract the JSON fetch response=] from |response| and
         |responseBody|.
+    1. If the previous step threw an exception, set |sdJwt| to failure and return.
+    1. If |json| has the token, where |format|'s [=format/issuance request=] defines (for example,
+        its `token` member for [[USERINFO-VC]], or its `issuance_token` member for [[EVP]]), set
+        |sdJwt| to it and return.
     1. [=converted to an IDL value|Convert=] |json| to an {{IdentityAssertionResponse}}, |result|.
-    1. If one of the previous two steps threw an exception, or
-        |result|["{{IdentityAssertionResponse/error}}"] [=map/exists=], set |sdJwt| to failure and
-        return.
-    1. If |result|["{{IdentityAssertionResponse/token}}"] [=map/exists=], set |sdJwt| to it and
-        return.
+        If that throws an exception, or |result|["{{IdentityAssertionResponse/error}}"]
+        [=map/exists=], set |sdJwt| to failure and return.
     1. If |result|["{{IdentityAssertionResponse/continue_on}}"] [=map/exists=], run these steps
         [=in parallel=]:
         1. Let |continueOnUrl| be the result of running [=parse url=] with
@@ -605,7 +607,7 @@ performs the [=SD-JWT+KB verification=] of [[USERINFO-VC]], with its own origin,
 <tr><td>[=Disconnect endpoint=]<td colspan=2>Not fetched for a [=delegated config=]
 </table>
 
-The user agent MUST NOT include anything that identifies the [=RP=] in the [=issuance request=]:
+The user agent MUST NOT include anything that identifies the [=RP=] in the [=format/issuance request=]:
 no `client_id`, nonce, requested fields, `Origin`, or `Referer`. See the privacy considerations of
 [[USERINFO-VC]] for what the [=issuer=] and the [=RP=] learn.
 

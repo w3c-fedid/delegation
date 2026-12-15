@@ -719,7 +719,7 @@ var[data-var-color="6"] { --var-vg: #FFBCF2; }
   <div class="head">
    <h1 class="no-ref p-name" id="title">Delegation API</h1>
    <p id="w3c-state"><a href="https://www.w3.org/standards/types/#CG-DRAFT">Draft Community Group Report</a>,
-    <time class="dt-updated" datetime="2026-12-14">14 December 2026</time></p>
+    <time class="dt-updated" datetime="2026-12-15">15 December 2026</time></p>
    <div data-fill-with="spec-metadata">
     <dl>
      <dt>This version:
@@ -854,7 +854,7 @@ email address.</p>
      <p>An <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp⑨">RP</a> passes the config URL of such a <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#config-file" id="ref-for-config-file①">config file</a>, and a nonce.</p>
     <li data-md>
      <p>The flow is the same as in <a data-link-type="biblio" href="https://w3c-fedid.github.io/FedCM/"><cite>Federated Credential Management API</cite></a> until the user selects an account. Then the user agent
-generates an ephemeral key pair, the <a data-link-type="dfn" href="#holder-key" id="ref-for-holder-key">holder key</a>, and sends the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request①">issuance request</a> to the
+generates an ephemeral key pair, the <a data-link-type="dfn" href="#holder-key" id="ref-for-holder-key">holder key</a>, and sends the <a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request">issuance request</a> to the
 <a data-link-type="dfn" href="#vc-issuance-endpoint" id="ref-for-vc-issuance-endpoint①">VC issuance endpoint</a>. The request names the <a data-link-type="dfn" href="#format" id="ref-for-format①">format</a> and the account, is signed with the
 <a data-link-type="dfn" href="#holder-key" id="ref-for-holder-key①">holder key</a>, and has the user’s cookies, but nothing that identifies the <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp①⓪">RP</a>.</p>
     <li data-md>
@@ -975,13 +975,17 @@ knows:</p>
     <li data-md>
      <p>its <span id="format-identifier-member"></span><dfn class="dfn-paneled" data-dfn-for="format" data-dfn-type="dfn" data-noexport id="format-account-id-member">account ID member</dfn>: the
 <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dictdef-identityprovideraccount" id="ref-for-dictdef-identityprovideraccount">IdentityProviderAccount</a></code> member that identifies the account. The user agent sends its value
-as the account identifier of the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request②">issuance request</a>, and doesn’t offer the accounts that
+as the account identifier of the <a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request①">issuance request</a>, and doesn’t offer the accounts that
 don’t have it. For the <a data-link-type="dfn" href="#format" id="ref-for-format⑤">formats</a> that vouch for an identifier, such as an email address or a
 handle, it is that identifier, which the <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp②①">RP</a> learns, and which the user agent shows in the
 account chooser so that the user knows;</p>
     <li data-md>
+     <p>its <dfn class="dfn-paneled" data-dfn-for="format" data-dfn-type="dfn" data-noexport id="format-issuance-request">issuance request</dfn>: the request that the user agent sends to the
+<a data-link-type="dfn" href="#vc-issuance-endpoint" id="ref-for-vc-issuance-endpoint②">VC issuance endpoint</a> to get a token of this <a data-link-type="dfn" href="#format" id="ref-for-format⑥">format</a>, as the <a data-link-type="dfn" href="#format" id="ref-for-format⑦">format</a>’s document
+defines it, including its headers, its body, and where its response has the token;</p>
+    <li data-md>
      <p>its <dfn class="dfn-paneled" data-dfn-for="format" data-dfn-type="dfn" data-noexport id="format-verification">verification</dfn>: the steps that the user agent runs, as the holder, to
-verify a token of this <a data-link-type="dfn" href="#format" id="ref-for-format⑥">format</a>, including checking that the <a data-link-type="dfn" href="#issuer" id="ref-for-issuer⑤">issuer</a> is an authority for
+verify a token of this <a data-link-type="dfn" href="#format" id="ref-for-format⑧">format</a>, including checking that the <a data-link-type="dfn" href="#issuer" id="ref-for-issuer⑤">issuer</a> is an authority for
 its claims; and</p>
     <li data-md>
      <p>its <dfn class="dfn-paneled" data-dfn-for="format" data-dfn-type="dfn" data-noexport id="format-issuer-discovery">issuer discovery</dfn>, if any: the steps that find the <a data-link-type="dfn" href="#issuer" id="ref-for-issuer⑥">issuer</a> of an
@@ -989,13 +993,14 @@ identifier that the user typed, and return the identifier, in the same form as t
 the <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-account-id-member">account ID member</a> (for example, <code>@alice.example</code> when the user typed
 <code>Alice.Example</code>), and the <a data-link-type="dfn" href="#issuer" id="ref-for-issuer⑦">issuer</a>’s <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin">origin</a>, or failure.</p>
    </ul>
-   <p>This specification defines the user agent’s support for the following <a data-link-type="dfn" href="#format" id="ref-for-format⑦">formats</a>:</p>
+   <p>This specification defines the user agent’s support for the following <a data-link-type="dfn" href="#format" id="ref-for-format⑨">formats</a>:</p>
    <table class="data">
     <thead>
      <tr>
-      <th><a data-link-type="dfn" href="#format" id="ref-for-format⑧">Format</a>
+      <th><a data-link-type="dfn" href="#format" id="ref-for-format①⓪">Format</a>
       <th>Defined by
       <th><a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-account-id-member①">Account ID member</a>
+      <th><a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request②">Issuance request</a>
       <th><a data-link-type="dfn" href="#format-verification" id="ref-for-format-verification">Verification</a>
       <th><a data-link-type="dfn" href="#format-issuer-discovery" id="ref-for-format-issuer-discovery">Issuer discovery</a>
 
@@ -1004,6 +1009,7 @@ the <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-
       <td><code>userinfo+jwt</code>
       <td><a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>
       <td><code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-id" id="ref-for-dom-identityprovideraccount-id">id</a></code>
+      <td>The <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request①">issuance request</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>
       <td>The <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#token-verification" id="ref-for-token-verification">token verification</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>, whose authority check is empty
       <td>None
 
@@ -1011,6 +1017,7 @@ the <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-
       <td><code>evt+jwt</code>
       <td><a data-link-type="biblio" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html"><cite>Email Verification Protocol</cite></a>
       <td><code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-email" id="ref-for-dom-identityprovideraccount-email">email</a></code>
+      <td>The <a data-link-type="dfn" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-token-request" id="ref-for-name-token-request">EVP token request</a> of <a data-link-type="biblio" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html"><cite>Email Verification Protocol</cite></a>
       <td>The <a data-link-type="dfn" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-evt-verification" id="ref-for-name-evt-verification">EVT verification</a> of <a data-link-type="biblio" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html"><cite>Email Verification Protocol</cite></a>, which checks the email domain’s DNS delegation to <code>iss</code>
       <td>The <a data-link-type="dfn" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-issuer-discovery" id="ref-for-name-issuer-discovery">EVP issuer discovery</a> of the typed email address
 
@@ -1018,6 +1025,7 @@ the <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-
       <td><code>hvt+jwt</code>
       <td><a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html"><cite>Handle Verification Protocol</cite></a>
       <td><code class="idl"><a data-link-type="idl" href="#dom-identityprovideraccount-handle" id="ref-for-dom-identityprovideraccount-handle">handle</a></code>
+      <td>The <a data-link-type="dfn" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#token-request-details" id="ref-for-token-request-details">HVT request</a> of <a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html"><cite>Handle Verification Protocol</cite></a>, which is the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request②">issuance request</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>
       <td>The <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#token-verification" id="ref-for-token-verification①">token verification</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>, whose authority check is the <a data-link-type="dfn" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#hvt-verification" id="ref-for-hvt-verification">HVT verification</a> of <a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html"><cite>Handle Verification Protocol</cite></a>, which resolves the handle
       <td><a data-link-type="dfn" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#parsing" id="ref-for-parsing">Parse</a> the typed handle, and take the authorized issuer of its <a data-link-type="dfn" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#resolution" id="ref-for-resolution">HVP resolution</a>
 
@@ -1025,23 +1033,20 @@ the <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-
       <td><code>uvt+jwt</code>
       <td><a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html"><cite>URL Handles for the Handle Verification Protocol</cite></a>
       <td><code class="idl"><a data-link-type="idl" href="#dom-identityprovideraccount-handle" id="ref-for-dom-identityprovideraccount-handle①">handle</a></code>
+      <td>As for <code>hvt+jwt</code>
       <td>As for <code>hvt+jwt</code>, with the <a data-link-type="dfn" href="https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#resolution" id="ref-for-resolution①">URL handle resolution</a> of <a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html"><cite>URL Handles for the Handle Verification Protocol</cite></a>
       <td><a data-link-type="dfn" href="https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#parsing" id="ref-for-parsing①">Parse</a> the typed URL, and take the authorized issuer of its <a data-link-type="dfn" href="https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#resolution" id="ref-for-resolution②">URL handle resolution</a>
 
    </table>
-   <p>Specifications can add support for other <a data-link-type="dfn" href="#format" id="ref-for-format⑨">formats</a>. Username handles <a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html"><cite>Handle Verification Protocol</cite></a> (<code>usvt+jwt</code>) are
+   <p>Specifications can add support for other <a data-link-type="dfn" href="#format" id="ref-for-format①①">formats</a>. Username handles <a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html"><cite>Handle Verification Protocol</cite></a> (<code>usvt+jwt</code>) are
 deferred.</p>
-   <p class="issue" id="issue-bd4b6861"><a class="self-link" href="#issue-bd4b6861"></a> <a data-link-type="biblio" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html"><cite>Email Verification Protocol</cite></a>’s own token request has an <code>email</code> member, is sent with
-<code>Sec-Fetch-Dest: email-verification</code>, and returns an <code>issuance_token</code>, whereas this specification
-sends the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request③">issuance request</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a> for <code>evt+jwt</code> too, with the email address as the
-<code>account_id</code>. The two should align.</p>
    <p class="note" role="note"><span class="marker">Note:</span> The user agent doesn’t run the <a data-link-type="dfn" href="#format-verification" id="ref-for-format-verification①">verification</a> of the identifiers of the accounts
 before showing the account chooser, which would add latency for every account. It runs it on the
 token of the account that the user selects, after issuance.</p>
    <div class="algorithm" data-algorithm="discover the issuer">
     
 To <dfn class="dfn-paneled" data-dfn-type="dfn" data-export id="discover-the-issuer">discover the issuer</dfn> of a <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#string" id="ref-for-string">string</a> <var>input</var> that the user typed, given a <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#list" id="ref-for-list">list</a> of
-<a data-link-type="dfn" href="#format" id="ref-for-format①⓪">formats</a> <var>formats</var>, run the following steps. This returns a <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#tuple" id="ref-for-tuple">tuple</a> of (a <a data-link-type="dfn" href="#format" id="ref-for-format①①">format</a>, an
+<a data-link-type="dfn" href="#format" id="ref-for-format①②">formats</a> <var>formats</var>, run the following steps. This returns a <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#tuple" id="ref-for-tuple">tuple</a> of (a <a data-link-type="dfn" href="#format" id="ref-for-format①③">format</a>, an
 identifier, an <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin①">origin</a>), or failure.
 
 
@@ -1076,7 +1081,7 @@ and <code>uvt+jwt</code>.</p>
    </dl>
    <p class="note" role="note"><span class="marker">Note:</span> This is separate from <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-username" id="ref-for-dom-identityprovideraccount-username">username</a></code>, which an <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#idp" id="ref-for-idp⑧">IDP</a> can use for any
 display name it likes. An account can have both.</p>
-   <p class="issue" id="issue-7a404b9b"><a class="self-link" href="#issue-7a404b9b"></a> A <code>usvt+jwt</code> <a data-link-type="dfn" href="#format" id="ref-for-format①②">format</a>, for username handles such as <code>@alice@social.example</code>, would collide
+   <p class="issue" id="issue-7a404b9b"><a class="self-link" href="#issue-7a404b9b"></a> A <code>usvt+jwt</code> <a data-link-type="dfn" href="#format" id="ref-for-format①④">format</a>, for username handles such as <code>@alice@social.example</code>, would collide
 with FedCM’s <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-username" id="ref-for-dom-identityprovideraccount-username①">username</a></code>, which is a display name rather than a verifiable
 identifier.</p>
    <div class="monkeypatch">
@@ -1089,20 +1094,21 @@ In <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#filter-accou
      <li data-md>
       <p>If the provider’s <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#config-file" id="ref-for-config-file⑦">config file</a> is a <a data-link-type="dfn" href="#delegated-config" id="ref-for-delegated-config③">delegated config</a>, remove from
 <var>accountList</var> every account that doesn’t have the <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-account-id-member③">account ID member</a>
-of the <a data-link-type="dfn" href="#format" id="ref-for-format①③">format</a> that <a data-link-type="dfn" href="#select-a-format" id="ref-for-select-a-format">select a format</a> returns for it.</p>
+of the <a data-link-type="dfn" href="#format" id="ref-for-format①⑤">format</a> that <a data-link-type="dfn" href="#select-a-format" id="ref-for-select-a-format">select a format</a> returns for it.</p>
     </ol>
    </div>
    <h2 class="heading settled" data-level="3" id="processing-model"><span class="secno">3. </span><span class="content">Browser processing model</span><a class="self-link" href="#processing-model"></a></h2>
    <p><span id="holder-section"></span><span id="holder-keys"></span><span id="verifying-issued"></span><span id="verify-an-issued-credential"></span></p>
    <p>This section defines how the user agent acts as the <a data-link-type="dfn" href="#holder" id="ref-for-holder">holder</a>.</p>
-   <p>A <dfn class="dfn-paneled" data-dfn-type="dfn" data-noexport id="holder-key">holder key</dfn> is a key pair that the user agent generates for a single <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request④">issuance request</a>, such as an ECDSA key pair on the P-256 curve used with <code>ES256</code>. The user agent MUST
-generate a new <a data-link-type="dfn" href="#holder-key" id="ref-for-holder-key⑤">holder key</a> for each <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request⑤">issuance request</a>, MUST NOT reveal its private key to
+   <p>A <dfn class="dfn-paneled" data-dfn-type="dfn" data-noexport id="holder-key">holder key</dfn> is a key pair that the user agent generates for a single
+<a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request③">issuance request</a>, such as an ECDSA key pair on the P-256 curve used with <code>ES256</code>. The user agent MUST
+generate a new <a data-link-type="dfn" href="#holder-key" id="ref-for-holder-key⑤">holder key</a> for each <a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request④">issuance request</a>, MUST NOT reveal its private key to
 anyone, and MUST discard its private key as soon as it has created the key binding.</p>
    <h3 class="heading settled" data-level="3.1" id="selecting-a-format"><span class="secno">3.1. </span><span class="content">Selecting a format</span><a class="self-link" href="#selecting-a-format"></a></h3>
    <div class="algorithm" data-algorithm="select a format">
     
 To <dfn class="dfn-paneled" data-dfn-type="dfn" data-noexport id="select-a-format">select a format</dfn> given an <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dictdef-identityproviderapiconfig" id="ref-for-dictdef-identityproviderapiconfig③">IdentityProviderAPIConfig</a></code> <var>config</var>, run the following
-steps. This returns a <a data-link-type="dfn" href="#format" id="ref-for-format①④">format</a> or failure.
+steps. This returns a <a data-link-type="dfn" href="#format" id="ref-for-format①⑥">format</a> or failure.
 
 
     <ol>
@@ -1114,11 +1120,11 @@ steps. This returns a <a data-link-type="dfn" href="#format" id="ref-for-format�
 none.</p>
     </ol>
    </div>
-   <p class="note" role="note"><span class="marker">Note:</span> An <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp②②">RP</a> chooses the <a data-link-type="dfn" href="#format" id="ref-for-format①⑤">format</a> it gets by choosing the config URL. An <a data-link-type="dfn" href="#issuer" id="ref-for-issuer⑧">issuer</a> that
-issues several <a data-link-type="dfn" href="#format" id="ref-for-format①⑥">formats</a> can publish one <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#config-file" id="ref-for-config-file⑧">config file</a> per <a data-link-type="dfn" href="#format" id="ref-for-format①⑦">format</a>, for example
+   <p class="note" role="note"><span class="marker">Note:</span> An <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp②②">RP</a> chooses the <a data-link-type="dfn" href="#format" id="ref-for-format①⑦">format</a> it gets by choosing the config URL. An <a data-link-type="dfn" href="#issuer" id="ref-for-issuer⑧">issuer</a> that
+issues several <a data-link-type="dfn" href="#format" id="ref-for-format①⑧">formats</a> can publish one <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#config-file" id="ref-for-config-file⑧">config file</a> per <a data-link-type="dfn" href="#format" id="ref-for-format①⑨">format</a>, for example
 <code>userinfo.json</code> with <code>"formats": ["userinfo+jwt"]</code> and <code>handle.json</code> with
 <code>"formats": ["hvt+jwt"]</code>.</p>
-   <p class="issue" id="issue-fee635c3"><a class="self-link" href="#issue-fee635c3"></a> Should an <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp②③">RP</a> be able to choose among several <a data-link-type="dfn" href="#format" id="ref-for-format①⑧">formats</a> that one <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#config-file" id="ref-for-config-file⑨">config file</a>
+   <p class="issue" id="issue-fee635c3"><a class="self-link" href="#issue-fee635c3"></a> Should an <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp②③">RP</a> be able to choose among several <a data-link-type="dfn" href="#format" id="ref-for-format②⓪">formats</a> that one <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#config-file" id="ref-for-config-file⑨">config file</a>
 lists, for example with a <code>format</code> member of <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dictdef-identityproviderrequestoptions" id="ref-for-dictdef-identityproviderrequestoptions①">IdentityProviderRequestOptions</a></code>?</p>
    <h3 class="heading settled" data-level="3.2" id="fetching"><span class="secno">3.2. </span><span class="content">Fetching a delegated credential</span><a class="self-link" href="#fetching"></a></h3>
    <div class="algorithm" data-algorithm="fetch a delegated credential">
@@ -1147,11 +1153,14 @@ failure, return failure.</p>
      <li data-md>
       <p>Let <var>holderKey</var> be a new <a data-link-type="dfn" href="#holder-key" id="ref-for-holder-key⑥">holder key</a>.</p>
      <li data-md>
-      <p>Let <var>request</var> be the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request⑥">issuance request</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a> to <var>issuanceUrl</var>, for <var>format</var> and
-the account identifier <var>account</var>[<var>format</var>’s <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-account-id-member⑤">account ID member</a>], signed with
-<var>holderKey</var>, as a new <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request" id="ref-for-concept-request">request</a> whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-client" id="ref-for-concept-request-client">client</a> is null, whose
-<a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-destination" id="ref-for-concept-request-destination">destination</a> is "<code>webidentity</code>", whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-origin" id="ref-for-concept-request-origin">origin</a> is a new <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin-opaque" id="ref-for-concept-origin-opaque">opaque origin</a>, whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-referrer-policy" id="ref-for-concept-request-referrer-policy">referrer policy</a> is "<code>no-referrer</code>", whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-credentials-mode" id="ref-for-concept-request-credentials-mode">credentials mode</a> is "<code>include</code>", whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-mode" id="ref-for-concept-request-mode">mode</a> is "<code>no-cors</code>", whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-redirect-mode" id="ref-for-concept-request-redirect-mode">redirect mode</a>
-is "<code>error</code>", and whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#request-service-workers-mode" id="ref-for-request-service-workers-mode">service-workers mode</a> is "<code>none</code>".</p>
+      <p>Let <var>request</var> be <var>format</var>’s <a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request⑤">issuance request</a> to <var>issuanceUrl</var>, for the account
+identifier <var>account</var>[<var>format</var>’s <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-account-id-member⑤">account ID member</a>], signed with <var>holderKey</var>, as a
+new <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request" id="ref-for-concept-request">request</a> whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-client" id="ref-for-concept-request-client">client</a> is null, whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-origin" id="ref-for-concept-request-origin">origin</a> is a new
+<a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin-opaque" id="ref-for-concept-origin-opaque">opaque origin</a>, whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-referrer-policy" id="ref-for-concept-request-referrer-policy">referrer policy</a> is "<code>no-referrer</code>", whose
+<a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-credentials-mode" id="ref-for-concept-request-credentials-mode">credentials mode</a> is "<code>include</code>", whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-mode" id="ref-for-concept-request-mode">mode</a> is "<code>no-cors</code>", whose
+<a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-redirect-mode" id="ref-for-concept-request-redirect-mode">redirect mode</a> is "<code>error</code>", whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#request-service-workers-mode" id="ref-for-request-service-workers-mode">service-workers mode</a> is "<code>none</code>",
+and whose <a data-link-type="dfn" href="https://fetch.spec.whatwg.org/#concept-request-destination" id="ref-for-concept-request-destination">destination</a>, headers, and body are the ones that the
+<a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request⑥">issuance request</a> defines.</p>
      <li data-md>
       <p>Let <var>sdJwt</var> be null.</p>
      <li data-md>
@@ -1165,16 +1174,17 @@ set to the following steps given a <a data-link-type="dfn" href="https://fetch.s
         <p>Let <var>json</var> be the result of <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#extract-the-json-fetch-response" id="ref-for-extract-the-json-fetch-response">extract the JSON fetch response</a> from <var>response</var> and
 <var>responseBody</var>.</p>
        <li data-md>
-        <p><a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#dfn-convert-ecmascript-to-idl-value" id="ref-for-dfn-convert-ecmascript-to-idl-value">Convert</a> <var>json</var> to an <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dictdef-identityassertionresponse" id="ref-for-dictdef-identityassertionresponse">IdentityAssertionResponse</a></code>, <var>result</var>.</p>
+        <p>If the previous step threw an exception, set <var>sdJwt</var> to failure and return.</p>
        <li data-md>
-        <p>If one of the previous two steps threw an exception, or
-<var>result</var>["<code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-error" id="ref-for-dom-identityassertionresponse-error">error</a></code>"] <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#map-exists" id="ref-for-map-exists⑤">exists</a>, set <var>sdJwt</var> to failure and
-return.</p>
+        <p>If <var>json</var> has the token, where <var>format</var>’s <a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request⑦">issuance request</a> defines (for example,
+its <code>token</code> member for <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>, or its <code>issuance_token</code> member for <a data-link-type="biblio" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html"><cite>Email Verification Protocol</cite></a>), set
+<var>sdJwt</var> to it and return.</p>
        <li data-md>
-        <p>If <var>result</var>["<code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-token" id="ref-for-dom-identityassertionresponse-token">token</a></code>"] <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#map-exists" id="ref-for-map-exists⑥">exists</a>, set <var>sdJwt</var> to it and
-return.</p>
+        <p><a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#dfn-convert-ecmascript-to-idl-value" id="ref-for-dfn-convert-ecmascript-to-idl-value">Convert</a> <var>json</var> to an <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dictdef-identityassertionresponse" id="ref-for-dictdef-identityassertionresponse">IdentityAssertionResponse</a></code>, <var>result</var>.
+If that throws an exception, or <var>result</var>["<code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-error" id="ref-for-dom-identityassertionresponse-error">error</a></code>"]
+<a data-link-type="dfn" href="https://infra.spec.whatwg.org/#map-exists" id="ref-for-map-exists⑤">exists</a>, set <var>sdJwt</var> to failure and return.</p>
        <li data-md>
-        <p>If <var>result</var>["<code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-continue_on" id="ref-for-dom-identityassertionresponse-continue_on">continue_on</a></code>"] <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#map-exists" id="ref-for-map-exists⑦">exists</a>, run these steps
+        <p>If <var>result</var>["<code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-continue_on" id="ref-for-dom-identityassertionresponse-continue_on">continue_on</a></code>"] <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#map-exists" id="ref-for-map-exists⑥">exists</a>, run these steps
 <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/infrastructure.html#in-parallel" id="ref-for-in-parallel">in parallel</a>:</p>
         <ol>
          <li data-md>
@@ -1226,7 +1236,7 @@ following steps. This returns a <a data-link-type="dfn" href="https://infra.spec
 
     <ol>
      <li data-md>
-      <p>Let <var>fields</var> be <var>provider</var>["<code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityproviderrequestoptions-fields" id="ref-for-dom-identityproviderrequestoptions-fields">fields</a></code>"] if it <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#map-exists" id="ref-for-map-exists⑧">exists</a>,
+      <p>Let <var>fields</var> be <var>provider</var>["<code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityproviderrequestoptions-fields" id="ref-for-dom-identityproviderrequestoptions-fields">fields</a></code>"] if it <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#map-exists" id="ref-for-map-exists⑦">exists</a>,
 and « "<code>name</code>", "<code>email</code>", "<code>picture</code>" » otherwise.</p>
      <li data-md>
       <p>Let <var>selected</var> be the disclosures of <var>sdJwt</var> whose claim name is in the
@@ -1306,7 +1316,7 @@ disconnect: it never learned about the connection.</p>
    <p><span id="verifiers"></span><span id="verifying"></span></p>
    <p>When an <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp③④">RP</a> receives a <dfn class="dfn-paneled" data-dfn-type="dfn" data-noexport id="delegated-credential">delegated credential</dfn> in <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identitycredential-token" id="ref-for-dom-identitycredential-token①">token</a></code>, it
 performs the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#verification" id="ref-for-verification">SD-JWT+KB verification</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>, with its own origin, the
-<code class="idl"><a data-link-type="idl" href="#dom-identityproviderrequestoptions-nonce" id="ref-for-dom-identityproviderrequestoptions-nonce③">nonce</a></code> it passed, and the <a data-link-type="dfn" href="#format" id="ref-for-format①⑨">formats</a> it accepts.</p>
+<code class="idl"><a data-link-type="idl" href="#dom-identityproviderrequestoptions-nonce" id="ref-for-dom-identityproviderrequestoptions-nonce③">nonce</a></code> it passed, and the <a data-link-type="dfn" href="#format" id="ref-for-format②①">formats</a> it accepts.</p>
    <h2 class="heading settled" data-level="5" id="privacy"><span class="secno">5. </span><span class="content">Privacy considerations</span><a class="self-link" href="#privacy"></a></h2>
    <table class="data">
     <thead>
@@ -1331,7 +1341,7 @@ performs the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegatio
       <td colspan="2">Not fetched for a <a data-link-type="dfn" href="#delegated-config" id="ref-for-delegated-config⑧">delegated config</a>
 
      <tr>
-      <td><a data-link-type="dfn" href="#vc-issuance-endpoint" id="ref-for-vc-issuance-endpoint②">VC issuance endpoint</a>
+      <td><a data-link-type="dfn" href="#vc-issuance-endpoint" id="ref-for-vc-issuance-endpoint③">VC issuance endpoint</a>
       <td>Yes
       <td>No
 
@@ -1340,14 +1350,14 @@ performs the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegatio
       <td colspan="2">Not fetched for a <a data-link-type="dfn" href="#delegated-config" id="ref-for-delegated-config⑨">delegated config</a>
 
    </table>
-   <p>The user agent MUST NOT include anything that identifies the <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp③⑤">RP</a> in the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request" id="ref-for-issuance-request⑦">issuance request</a>:
+   <p>The user agent MUST NOT include anything that identifies the <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp③⑤">RP</a> in the <a data-link-type="dfn" href="#format-issuance-request" id="ref-for-format-issuance-request⑧">issuance request</a>:
 no <code>client_id</code>, nonce, requested fields, <code>Origin</code>, or <code>Referer</code>. See the privacy considerations of
 <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a> for what the <a data-link-type="dfn" href="#issuer" id="ref-for-issuer①②">issuer</a> and the <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp③⑥">RP</a> learn.</p>
    <p>The <a data-link-type="dfn" href="#format-verification" id="ref-for-format-verification④">verification</a> of <code>evt+jwt</code>, <code>hvt+jwt</code>, and <code>uvt+jwt</code> makes DNS queries and HTTP
 requests about the selected account’s identifier, without credentials and without a referrer, once
 the user selected the account. The DNS resolver and the servers involved can observe that someone
 is verifying that identifier, and when. See the privacy considerations of <a data-link-type="biblio" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html"><cite>Email Verification Protocol</cite></a> and <a data-link-type="biblio" href="https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html"><cite>Handle Verification Protocol</cite></a>.</p>
-   <p>The <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-account-id-member⑥">account ID member</a> of these <a data-link-type="dfn" href="#format" id="ref-for-format②⓪">formats</a> is, by design, a stable identifier that the
+   <p>The <a data-link-type="dfn" href="#format-account-id-member" id="ref-for-format-account-id-member⑥">account ID member</a> of these <a data-link-type="dfn" href="#format" id="ref-for-format②②">formats</a> is, by design, a stable identifier that the
 <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp③⑦">RP</a> learns. The user agent shows it in the account chooser, so that the user knows.</p>
    <h2 class="heading settled" data-level="6" id="security"><span class="secno">6. </span><span class="content">Security considerations</span><a class="self-link" href="#security"></a></h2>
    <p>The presentation is bound to the <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp③⑧">RP</a>’s origin and <code class="idl"><a data-link-type="idl" href="#dom-identityproviderrequestoptions-nonce" id="ref-for-dom-identityproviderrequestoptions-nonce④">nonce</a></code>, and
@@ -1355,7 +1365,7 @@ only the user agent ever has the private <a data-link-type="dfn" href="#holder-k
 <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a>.</p>
    <p>For <code>evt+jwt</code>, <code>hvt+jwt</code>, and <code>uvt+jwt</code>, any <a data-link-type="dfn" href="#issuer" id="ref-for-issuer①③">issuer</a> can return a token with any identifier: the
 <a data-link-type="dfn" href="#format-verification" id="ref-for-format-verification⑤">verification</a> is what checks that the <a data-link-type="dfn" href="#issuer" id="ref-for-issuer①④">issuer</a> is an authority for it. The <a data-link-type="dfn" href="https://w3c-fedid.github.io/FedCM/#rp" id="ref-for-rp③⑨">RP</a> MUST
-run the same check itself, as defined by the <a data-link-type="dfn" href="#format" id="ref-for-format②①">format</a>’s document, and MUST NOT rely on the user
+run the same check itself, as defined by the <a data-link-type="dfn" href="#format" id="ref-for-format②③">format</a>’s document, and MUST NOT rely on the user
 agent’s.</p>
    <h2 class="heading settled" data-level="7" id="acknowledgements"><span class="secno">7. </span><span class="content">Acknowledgements</span><a class="self-link" href="#acknowledgements"></a></h2>
    <p>Thanks to the Federated Identity Community Group for their feedback on this proposal.</p>
@@ -1411,6 +1421,7 @@ agent’s.</p>
    <li><a href="#dom-identityprovideraccount-handle">handle</a><span>, in § 2.4</span>
    <li><a href="#holder">holder</a><span>, in § 1</span>
    <li><a href="#holder-key">holder key</a><span>, in § 3</span>
+   <li><a href="#format-issuance-request">issuance request</a><span>, in § 2.3</span>
    <li><a href="#issuer">issuer</a><span>, in § 1</span>
    <li><a href="#format-issuer-discovery">issuer discovery</a><span>, in § 2.3</span>
    <li><a href="#dom-identityproviderapiconfig-jwks_uri">jwks_uri</a><span>, in § 2.2</span>
@@ -1433,6 +1444,7 @@ agent’s.</p>
     <a data-link-type="biblio">[EVP]</a> defines the following terms:
     <ul>
      <li><span class="dfn-paneled" id="b2a5b8ee">EVP issuer discovery</span>
+     <li><span class="dfn-paneled" id="26b9ecdc">EVP token request</span>
      <li><span class="dfn-paneled" id="0d3c7b7a">EVT verification</span>
     </ul>
    <li>
@@ -1475,8 +1487,7 @@ agent’s.</p>
      <li><span class="dfn-paneled" id="28c9264c">RP</span>
      <li><span class="dfn-paneled" id="e94fdc61">send a disconnect request</span>
      <li><span class="dfn-paneled" id="59318d87">show a continuation dialog</span>
-     <li><span class="dfn-paneled" id="e738c077">token <small>(for IdentityAssertionResponse)</small></span>
-     <li><span class="dfn-paneled" id="d1fccf11">token <small>(for IdentityCredential)</small></span>
+     <li><span class="dfn-paneled" id="d1fccf11">token</span>
      <li><span class="dfn-paneled" id="c6a1d695">username</span>
      <li><span class="dfn-paneled" id="05c161a3">well-known file</span>
     </ul>
@@ -1513,6 +1524,7 @@ agent’s.</p>
     <ul>
      <li><span class="dfn-paneled" id="523d9787">HVP parsing</span>
      <li><span class="dfn-paneled" id="5dc52840">HVP resolution</span>
+     <li><span class="dfn-paneled" id="1f004cc5">HVT request</span>
      <li><span class="dfn-paneled" id="de5182ff">HVT verification</span>
     </ul>
    <li>
@@ -1536,12 +1548,12 @@ agent’s.</p>
     <a data-link-type="biblio">[USERINFO-VC]</a> defines the following terms:
     <ul>
      <li><span class="dfn-paneled" id="3b3a95c2">disclosure and key binding</span>
-     <li><span class="dfn-paneled" id="fa1ba492">issuance request</span>
      <li><span class="dfn-paneled" id="9715d7ed">issuer metadata</span>
      <li><span class="dfn-paneled" id="e35300b3">SD-JWT+KB verification</span>
      <li><span class="dfn-paneled" id="93fb8eb9">token type</span>
      <li><span class="dfn-paneled" id="07c56221">token verification</span>
      <li><span class="dfn-paneled" id="b7965cbf">User Info VC</span>
+     <li><span class="dfn-paneled" id="0b92c09f">User Info VC issuance request</span>
     </ul>
    <li>
     <a data-link-type="biblio">[WEBIDL]</a> defines the following terms:
@@ -1597,10 +1609,6 @@ partial dictionary <a class="idl-code" data-link-type="dictionary" href="https:/
 </pre>
   <h2 class="heading no-num no-ref settled" id="issues-index"><span class="content">Issues Index</span><a class="self-link" href="#issues-index"></a></h2>
   <div style="counter-reset:issue">
-   <div class="issue"> <a data-link-type="biblio" href="https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html"><cite>Email Verification Protocol</cite></a>’s own token request has an <code>email</code> member, is sent with
-<code>Sec-Fetch-Dest: email-verification</code>, and returns an <code>issuance_token</code>, whereas this specification
-sends the <a data-link-type="dfn" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request">issuance request</a> of <a data-link-type="biblio" href="https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html"><cite>User Info Verifiable Credentials</cite></a> for <code>evt+jwt</code> too, with the email address as the
-<code>account_id</code>. The two should align. <a class="issue-return" href="#issue-bd4b6861" title="Jump to section">↵</a></div>
    <div class="issue"> A <code>usvt+jwt</code> <a data-link-type="dfn" href="#format">format</a>, for username handles such as <code>@alice@social.example</code>, would collide
 with FedCM’s <code class="idl"><a data-link-type="idl" href="https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-username">username</a></code>, which is a display name rather than a verifiable
 identifier. <a class="issue-return" href="#issue-7a404b9b" title="Jump to section">↵</a></div>
@@ -1823,14 +1831,17 @@ let dfnPanelData = {
 "07582c28": {"dfnID":"07582c28","dfnText":"referrer policy","external":true,"refSections":[{"refs":[{"id":"ref-for-concept-request-referrer-policy"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://fetch.spec.whatwg.org/#concept-request-referrer-policy"},
 "07c56221": {"dfnID":"07c56221","dfnText":"token verification","external":true,"refSections":[{"refs":[{"id":"ref-for-token-verification"},{"id":"ref-for-token-verification①"}],"title":"2.3. Formats"}],"url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#token-verification"},
 "086e3aff": {"dfnID":"086e3aff","dfnText":"origin","external":true,"refSections":[{"refs":[{"id":"ref-for-concept-origin"},{"id":"ref-for-concept-origin①"},{"id":"ref-for-concept-origin②"}],"title":"2.3. Formats"}],"url":"https://html.spec.whatwg.org/multipage/browsers.html#concept-origin"},
+"0b92c09f": {"dfnID":"0b92c09f","dfnText":"User Info VC issuance request","external":true,"refSections":[{"refs":[{"id":"ref-for-issuance-request"}],"title":"1. Introduction"},{"refs":[{"id":"ref-for-issuance-request①"},{"id":"ref-for-issuance-request②"}],"title":"2.3. Formats"}],"url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request"},
 "0d3c7b7a": {"dfnID":"0d3c7b7a","dfnText":"EVT verification","external":true,"refSections":[{"refs":[{"id":"ref-for-name-evt-verification"}],"title":"2.3. Formats"}],"url":"https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-evt-verification"},
 "0e8de730": {"dfnID":"0e8de730","dfnText":"tuple","external":true,"refSections":[{"refs":[{"id":"ref-for-tuple"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-tuple①"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://infra.spec.whatwg.org/#tuple"},
-"1243a891": {"dfnID":"1243a891","dfnText":"exist","external":true,"refSections":[{"refs":[{"id":"ref-for-map-exists"}],"title":"2.1. Requesting a delegated credential"},{"refs":[{"id":"ref-for-map-exists①"}],"title":"2.2. The config file"},{"refs":[{"id":"ref-for-map-exists②"}],"title":"3.1. Selecting a format"},{"refs":[{"id":"ref-for-map-exists③"},{"id":"ref-for-map-exists④"},{"id":"ref-for-map-exists⑤"},{"id":"ref-for-map-exists⑥"},{"id":"ref-for-map-exists⑦"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-map-exists⑧"}],"title":"3.3. Presenting a delegated credential"}],"url":"https://infra.spec.whatwg.org/#map-exists"},
+"1243a891": {"dfnID":"1243a891","dfnText":"exist","external":true,"refSections":[{"refs":[{"id":"ref-for-map-exists"}],"title":"2.1. Requesting a delegated credential"},{"refs":[{"id":"ref-for-map-exists①"}],"title":"2.2. The config file"},{"refs":[{"id":"ref-for-map-exists②"}],"title":"3.1. Selecting a format"},{"refs":[{"id":"ref-for-map-exists③"},{"id":"ref-for-map-exists④"},{"id":"ref-for-map-exists⑤"},{"id":"ref-for-map-exists⑥"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-map-exists⑦"}],"title":"3.3. Presenting a delegated credential"}],"url":"https://infra.spec.whatwg.org/#map-exists"},
 "15d2e807": {"dfnID":"15d2e807","dfnText":"identity assertion endpoint","external":true,"refSections":[{"refs":[{"id":"ref-for-identity-assertion-endpoint"}],"title":"1. Introduction"},{"refs":[{"id":"ref-for-identity-assertion-endpoint①"}],"title":"2.1. Requesting a delegated credential"}],"url":"https://w3c-fedid.github.io/FedCM/#identity-assertion-endpoint"},
 "166860af": {"dfnID":"166860af","dfnText":"id_assertion_endpoint","external":true,"refSections":[{"refs":[{"id":"ref-for-dom-identityproviderapiconfig-id_assertion_endpoint"},{"id":"ref-for-dom-identityproviderapiconfig-id_assertion_endpoint①"},{"id":"ref-for-dom-identityproviderapiconfig-id_assertion_endpoint②"}],"title":"2.2. The config file"}],"url":"https://w3c-fedid.github.io/FedCM/#dom-identityproviderapiconfig-id_assertion_endpoint"},
 "16d07e10": {"dfnID":"16d07e10","dfnText":"for each","external":true,"refSections":[{"refs":[{"id":"ref-for-list-iterate"}],"title":"2.3. Formats"}],"url":"https://infra.spec.whatwg.org/#list-iterate"},
 "1e4b5475": {"dfnID":"1e4b5475","dfnText":"params","external":true,"refSections":[{"refs":[{"id":"ref-for-dom-identityproviderrequestoptions-params"},{"id":"ref-for-dom-identityproviderrequestoptions-params①"}],"title":"2.1. Requesting a delegated credential"}],"url":"https://w3c-fedid.github.io/FedCM/#dom-identityproviderrequestoptions-params"},
+"1f004cc5": {"dfnID":"1f004cc5","dfnText":"HVT request","external":true,"refSections":[{"refs":[{"id":"ref-for-token-request-details"}],"title":"2.3. Formats"}],"url":"https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#token-request-details"},
 "247ac87c": {"dfnID":"247ac87c","dfnText":"request permission to sign-up","external":true,"refSections":[{"refs":[{"id":"ref-for-request-permission-to-sign-up"}],"title":"3.4. Changes to FedCM"}],"url":"https://w3c-fedid.github.io/FedCM/#request-permission-to-sign-up"},
+"26b9ecdc": {"dfnID":"26b9ecdc","dfnText":"EVP token request","external":true,"refSections":[{"refs":[{"id":"ref-for-name-token-request"}],"title":"2.3. Formats"}],"url":"https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-token-request"},
 "28c9264c": {"dfnID":"28c9264c","dfnText":"RP","external":true,"refSections":[{"refs":[{"id":"ref-for-rp"},{"id":"ref-for-rp①"},{"id":"ref-for-rp②"},{"id":"ref-for-rp③"},{"id":"ref-for-rp④"},{"id":"ref-for-rp⑤"},{"id":"ref-for-rp⑥"},{"id":"ref-for-rp⑦"},{"id":"ref-for-rp⑧"}],"title":"1. Introduction"},{"refs":[{"id":"ref-for-rp⑨"},{"id":"ref-for-rp①⓪"},{"id":"ref-for-rp①①"},{"id":"ref-for-rp①②"},{"id":"ref-for-rp①③"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-rp①④"},{"id":"ref-for-rp①⑤"}],"title":"1.2. Example"},{"refs":[{"id":"ref-for-rp①⑥"},{"id":"ref-for-rp①⑦"},{"id":"ref-for-rp①⑧"},{"id":"ref-for-rp①⑨"},{"id":"ref-for-rp②⓪"}],"title":"2.1. Requesting a delegated credential"},{"refs":[{"id":"ref-for-rp②①"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-rp②②"},{"id":"ref-for-rp②③"}],"title":"3.1. Selecting a format"},{"refs":[{"id":"ref-for-rp②④"},{"id":"ref-for-rp②⑤"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-rp②⑥"},{"id":"ref-for-rp②⑦"},{"id":"ref-for-rp②⑧"},{"id":"ref-for-rp②⑨"}],"title":"3.3. Presenting a delegated credential"},{"refs":[{"id":"ref-for-rp③⓪"},{"id":"ref-for-rp③①"},{"id":"ref-for-rp③②"},{"id":"ref-for-rp③③"}],"title":"3.4. Changes to FedCM"},{"refs":[{"id":"ref-for-rp③④"}],"title":"4. Verifier processing model"},{"refs":[{"id":"ref-for-rp③⑤"},{"id":"ref-for-rp③⑥"},{"id":"ref-for-rp③⑦"}],"title":"5. Privacy considerations"},{"refs":[{"id":"ref-for-rp③⑧"},{"id":"ref-for-rp③⑨"}],"title":"6. Security considerations"}],"url":"https://w3c-fedid.github.io/FedCM/#rp"},
 "29caf4de": {"dfnID":"29caf4de","dfnText":"continue_on","external":true,"refSections":[{"refs":[{"id":"ref-for-dom-identityassertionresponse-continue_on"},{"id":"ref-for-dom-identityassertionresponse-continue_on①"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-continue_on"},
 "30377e2a": {"dfnID":"30377e2a","dfnText":"URL handle resolution","external":true,"refSections":[{"refs":[{"id":"ref-for-resolution①"},{"id":"ref-for-resolution②"}],"title":"2.3. Formats"}],"url":"https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#resolution"},
@@ -1886,7 +1897,7 @@ let dfnPanelData = {
 "cadf5fe9": {"dfnID":"cadf5fe9","dfnText":"converted to an IDL value","external":true,"refSections":[{"refs":[{"id":"ref-for-dfn-convert-ecmascript-to-idl-value"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://webidl.spec.whatwg.org/#dfn-convert-ecmascript-to-idl-value"},
 "cb98f71f": {"dfnID":"cb98f71f","dfnText":"mode","external":true,"refSections":[{"refs":[{"id":"ref-for-concept-request-mode"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://fetch.spec.whatwg.org/#concept-request-mode"},
 "cdf06269": {"dfnID":"cdf06269","dfnText":"connected accounts set","external":true,"refSections":[{"refs":[{"id":"ref-for-connected-accounts-set"}],"title":"3.4. Changes to FedCM"}],"url":"https://w3c-fedid.github.io/FedCM/#connected-accounts-set"},
-"d1fccf11": {"dfnID":"d1fccf11","dfnText":"token (for IdentityCredential)","external":true,"refSections":[{"refs":[{"id":"ref-for-dom-identitycredential-token"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-dom-identitycredential-token①"}],"title":"4. Verifier processing model"}],"url":"https://w3c-fedid.github.io/FedCM/#dom-identitycredential-token"},
+"d1fccf11": {"dfnID":"d1fccf11","dfnText":"token","external":true,"refSections":[{"refs":[{"id":"ref-for-dom-identitycredential-token"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-dom-identitycredential-token①"}],"title":"4. Verifier processing model"}],"url":"https://w3c-fedid.github.io/FedCM/#dom-identitycredential-token"},
 "dc1f14fc": {"dfnID":"dc1f14fc","dfnText":"create an IdentityCredential","external":true,"refSections":[{"refs":[{"id":"ref-for-create-an-identitycredential"}],"title":"3.4. Changes to FedCM"}],"url":"https://w3c-fedid.github.io/FedCM/#create-an-identitycredential"},
 "de5182ff": {"dfnID":"de5182ff","dfnText":"HVT verification","external":true,"refSections":[{"refs":[{"id":"ref-for-hvt-verification"}],"title":"2.3. Formats"}],"url":"https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#hvt-verification"},
 "delegated-config": {"dfnID":"delegated-config","dfnText":"delegated config","external":false,"refSections":[{"refs":[{"id":"ref-for-delegated-config"},{"id":"ref-for-delegated-config①"},{"id":"ref-for-delegated-config②"}],"title":"2.1. Requesting a delegated credential"},{"refs":[{"id":"ref-for-delegated-config③"}],"title":"2.4. Accounts"},{"refs":[{"id":"ref-for-delegated-config④"},{"id":"ref-for-delegated-config⑤"},{"id":"ref-for-delegated-config⑥"},{"id":"ref-for-delegated-config⑦"}],"title":"3.4. Changes to FedCM"},{"refs":[{"id":"ref-for-delegated-config⑧"},{"id":"ref-for-delegated-config⑨"}],"title":"5. Privacy considerations"}],"url":"#delegated-config"},
@@ -1902,17 +1913,16 @@ let dfnPanelData = {
 "e35300b3": {"dfnID":"e35300b3","dfnText":"SD-JWT+KB verification","external":true,"refSections":[{"refs":[{"id":"ref-for-verification"}],"title":"4. Verifier processing model"}],"url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#verification"},
 "e3a170a2": {"dfnID":"e3a170a2","dfnText":"attempt to disconnect","external":true,"refSections":[{"refs":[{"id":"ref-for-attempt-to-disconnect"}],"title":"3.4. Changes to FedCM"}],"url":"https://w3c-fedid.github.io/FedCM/#attempt-to-disconnect"},
 "e4ebf7b5": {"dfnID":"e4ebf7b5","dfnText":"disconnect endpoint","external":true,"refSections":[{"refs":[{"id":"ref-for-disconnect-endpoint"}],"title":"3.4. Changes to FedCM"},{"refs":[{"id":"ref-for-disconnect-endpoint①"}],"title":"5. Privacy considerations"}],"url":"https://w3c-fedid.github.io/FedCM/#disconnect-endpoint"},
-"e738c077": {"dfnID":"e738c077","dfnText":"token (for IdentityAssertionResponse)","external":true,"refSections":[{"refs":[{"id":"ref-for-dom-identityassertionresponse-token"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-token"},
 "e94fdc61": {"dfnID":"e94fdc61","dfnText":"send a disconnect request","external":true,"refSections":[{"refs":[{"id":"ref-for-send-a-disconnect-request"}],"title":"3.4. Changes to FedCM"}],"url":"https://w3c-fedid.github.io/FedCM/#send-a-disconnect-request"},
 "ee7bba09": {"dfnID":"ee7bba09","dfnText":"response","external":true,"refSections":[{"refs":[{"id":"ref-for-concept-response"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://fetch.spec.whatwg.org/#concept-response"},
 "f01811a4": {"dfnID":"f01811a4","dfnText":"config file","external":true,"refSections":[{"refs":[{"id":"ref-for-config-file"},{"id":"ref-for-config-file①"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-config-file②"}],"title":"1.2. Example"},{"refs":[{"id":"ref-for-config-file③"}],"title":"2.1. Requesting a delegated credential"},{"refs":[{"id":"ref-for-config-file④"},{"id":"ref-for-config-file⑤"},{"id":"ref-for-config-file⑥"}],"title":"2.2. The config file"},{"refs":[{"id":"ref-for-config-file⑦"}],"title":"2.4. Accounts"},{"refs":[{"id":"ref-for-config-file⑧"},{"id":"ref-for-config-file⑨"}],"title":"3.1. Selecting a format"},{"refs":[{"id":"ref-for-config-file①⓪"},{"id":"ref-for-config-file①①"}],"title":"3.4. Changes to FedCM"},{"refs":[{"id":"ref-for-config-file①②"}],"title":"5. Privacy considerations"}],"url":"https://w3c-fedid.github.io/FedCM/#config-file"},
 "f6be1673": {"dfnID":"f6be1673","dfnText":"remove all connections","external":true,"refSections":[{"refs":[{"id":"ref-for-remove-all-connections"}],"title":"3.4. Changes to FedCM"}],"url":"https://w3c-fedid.github.io/FedCM/#remove-all-connections"},
 "f78d5b5c": {"dfnID":"f78d5b5c","dfnText":"origin","external":true,"refSections":[{"refs":[{"id":"ref-for-concept-request-origin"}],"title":"3.2. Fetching a delegated credential"}],"url":"https://fetch.spec.whatwg.org/#concept-request-origin"},
-"fa1ba492": {"dfnID":"fa1ba492","dfnText":"issuance request","external":true,"refSections":[{"refs":[{"id":"ref-for-issuance-request"}],"title":"1. Introduction"},{"refs":[{"id":"ref-for-issuance-request①"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-issuance-request②"},{"id":"ref-for-issuance-request③"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-issuance-request④"},{"id":"ref-for-issuance-request⑤"}],"title":"3. Browser processing model"},{"refs":[{"id":"ref-for-issuance-request⑥"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-issuance-request⑦"}],"title":"5. Privacy considerations"}],"url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request"},
 "fetch-a-delegated-credential": {"dfnID":"fetch-a-delegated-credential","dfnText":"fetch a delegated credential","external":false,"refSections":[{"refs":[{"id":"ref-for-fetch-a-delegated-credential"}],"title":"3.4. Changes to FedCM"}],"url":"#fetch-a-delegated-credential"},
 "ffeaadcb": {"dfnID":"ffeaadcb","dfnText":"clientId","external":true,"refSections":[{"refs":[{"id":"ref-for-dom-identityproviderconfig-clientid"},{"id":"ref-for-dom-identityproviderconfig-clientid①"}],"title":"2.1. Requesting a delegated credential"}],"url":"https://w3c-fedid.github.io/FedCM/#dom-identityproviderconfig-clientid"},
-"format": {"dfnID":"format","dfnText":"format","external":false,"refSections":[{"refs":[{"id":"ref-for-format"},{"id":"ref-for-format①"},{"id":"ref-for-format②"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-format③"},{"id":"ref-for-format④"},{"id":"ref-for-format⑤"},{"id":"ref-for-format⑥"},{"id":"ref-for-format⑦"},{"id":"ref-for-format⑧"},{"id":"ref-for-format⑨"},{"id":"ref-for-format①⓪"},{"id":"ref-for-format①①"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-format①②"},{"id":"ref-for-format①③"}],"title":"2.4. Accounts"},{"refs":[{"id":"ref-for-format①④"},{"id":"ref-for-format①⑤"},{"id":"ref-for-format①⑥"},{"id":"ref-for-format①⑦"},{"id":"ref-for-format①⑧"}],"title":"3.1. Selecting a format"},{"refs":[{"id":"ref-for-format①⑨"}],"title":"4. Verifier processing model"},{"refs":[{"id":"ref-for-format②⓪"}],"title":"5. Privacy considerations"},{"refs":[{"id":"ref-for-format②①"}],"title":"6. Security considerations"}],"url":"#format"},
+"format": {"dfnID":"format","dfnText":"format","external":false,"refSections":[{"refs":[{"id":"ref-for-format"},{"id":"ref-for-format①"},{"id":"ref-for-format②"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-format③"},{"id":"ref-for-format④"},{"id":"ref-for-format⑤"},{"id":"ref-for-format⑥"},{"id":"ref-for-format⑦"},{"id":"ref-for-format⑧"},{"id":"ref-for-format⑨"},{"id":"ref-for-format①⓪"},{"id":"ref-for-format①①"},{"id":"ref-for-format①②"},{"id":"ref-for-format①③"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-format①④"},{"id":"ref-for-format①⑤"}],"title":"2.4. Accounts"},{"refs":[{"id":"ref-for-format①⑥"},{"id":"ref-for-format①⑦"},{"id":"ref-for-format①⑧"},{"id":"ref-for-format①⑨"},{"id":"ref-for-format②⓪"}],"title":"3.1. Selecting a format"},{"refs":[{"id":"ref-for-format②①"}],"title":"4. Verifier processing model"},{"refs":[{"id":"ref-for-format②②"}],"title":"5. Privacy considerations"},{"refs":[{"id":"ref-for-format②③"}],"title":"6. Security considerations"}],"url":"#format"},
 "format-account-id-member": {"dfnID":"format-account-id-member","dfnText":"account ID member","external":false,"refSections":[{"refs":[{"id":"ref-for-format-account-id-member"},{"id":"ref-for-format-account-id-member①"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-format-account-id-member②"},{"id":"ref-for-format-account-id-member③"}],"title":"2.4. Accounts"},{"refs":[{"id":"ref-for-format-account-id-member④"},{"id":"ref-for-format-account-id-member⑤"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-format-account-id-member⑥"}],"title":"5. Privacy considerations"}],"url":"#format-account-id-member"},
+"format-issuance-request": {"dfnID":"format-issuance-request","dfnText":"issuance request","external":false,"refSections":[{"refs":[{"id":"ref-for-format-issuance-request"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-format-issuance-request①"},{"id":"ref-for-format-issuance-request②"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-format-issuance-request③"},{"id":"ref-for-format-issuance-request④"}],"title":"3. Browser processing model"},{"refs":[{"id":"ref-for-format-issuance-request⑤"},{"id":"ref-for-format-issuance-request⑥"},{"id":"ref-for-format-issuance-request⑦"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-format-issuance-request⑧"}],"title":"5. Privacy considerations"}],"url":"#format-issuance-request"},
 "format-issuer-discovery": {"dfnID":"format-issuer-discovery","dfnText":"issuer discovery","external":false,"refSections":[{"refs":[{"id":"ref-for-format-issuer-discovery"},{"id":"ref-for-format-issuer-discovery①"},{"id":"ref-for-format-issuer-discovery②"},{"id":"ref-for-format-issuer-discovery③"}],"title":"2.3. Formats"}],"url":"#format-issuer-discovery"},
 "format-verification": {"dfnID":"format-verification","dfnText":"verification","external":false,"refSections":[{"refs":[{"id":"ref-for-format-verification"},{"id":"ref-for-format-verification①"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-format-verification②"},{"id":"ref-for-format-verification③"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-format-verification④"}],"title":"5. Privacy considerations"},{"refs":[{"id":"ref-for-format-verification⑤"}],"title":"6. Security considerations"}],"url":"#format-verification"},
 "holder": {"dfnID":"holder","dfnText":"holder","external":false,"refSections":[{"refs":[{"id":"ref-for-holder"}],"title":"3. Browser processing model"}],"url":"#holder"},
@@ -1920,7 +1930,7 @@ let dfnPanelData = {
 "issuer": {"dfnID":"issuer","dfnText":"issuer","external":false,"refSections":[{"refs":[{"id":"ref-for-issuer"}],"title":"1. Introduction"},{"refs":[{"id":"ref-for-issuer①"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-issuer②"}],"title":"1.2. Example"},{"refs":[{"id":"ref-for-issuer③"},{"id":"ref-for-issuer④"}],"title":"2.1. Requesting a delegated credential"},{"refs":[{"id":"ref-for-issuer⑤"},{"id":"ref-for-issuer⑥"},{"id":"ref-for-issuer⑦"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-issuer⑧"}],"title":"3.1. Selecting a format"},{"refs":[{"id":"ref-for-issuer⑨"},{"id":"ref-for-issuer①⓪"}],"title":"3.2. Fetching a delegated credential"},{"refs":[{"id":"ref-for-issuer①①"}],"title":"3.4. Changes to FedCM"},{"refs":[{"id":"ref-for-issuer①②"}],"title":"5. Privacy considerations"},{"refs":[{"id":"ref-for-issuer①③"},{"id":"ref-for-issuer①④"}],"title":"6. Security considerations"}],"url":"#issuer"},
 "present-a-delegated-credential": {"dfnID":"present-a-delegated-credential","dfnText":"present a delegated credential","external":false,"refSections":[{"refs":[{"id":"ref-for-present-a-delegated-credential"}],"title":"3.2. Fetching a delegated credential"}],"url":"#present-a-delegated-credential"},
 "select-a-format": {"dfnID":"select-a-format","dfnText":"select a format","external":false,"refSections":[{"refs":[{"id":"ref-for-select-a-format"}],"title":"2.4. Accounts"},{"refs":[{"id":"ref-for-select-a-format①"}],"title":"3.2. Fetching a delegated credential"}],"url":"#select-a-format"},
-"vc-issuance-endpoint": {"dfnID":"vc-issuance-endpoint","dfnText":"VC issuance endpoint","external":false,"refSections":[{"refs":[{"id":"ref-for-vc-issuance-endpoint"},{"id":"ref-for-vc-issuance-endpoint①"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-vc-issuance-endpoint②"}],"title":"5. Privacy considerations"}],"url":"#vc-issuance-endpoint"},
+"vc-issuance-endpoint": {"dfnID":"vc-issuance-endpoint","dfnText":"VC issuance endpoint","external":false,"refSections":[{"refs":[{"id":"ref-for-vc-issuance-endpoint"},{"id":"ref-for-vc-issuance-endpoint①"}],"title":"1.1. Overview"},{"refs":[{"id":"ref-for-vc-issuance-endpoint②"}],"title":"2.3. Formats"},{"refs":[{"id":"ref-for-vc-issuance-endpoint③"}],"title":"5. Privacy considerations"}],"url":"#vc-issuance-endpoint"},
 "verifier": {"dfnID":"verifier","dfnText":"verifier","external":false,"refSections":[{"refs":[{"id":"ref-for-verifier"}],"title":"3.4. Changes to FedCM"}],"url":"#verifier"},
 };
 
@@ -2796,6 +2806,7 @@ let refsData = {
 "#fetch-a-delegated-credential": {"displayText":"fetch a delegated credential","export":true,"for_":[],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"fetch a delegated credential","type":"dfn","url":"#fetch-a-delegated-credential"},
 "#format": {"displayText":"format","export":true,"for_":[],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"format","type":"dfn","url":"#format"},
 "#format-account-id-member": {"displayText":"account ID member","export":true,"for_":["format"],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"account id member","type":"dfn","url":"#format-account-id-member"},
+"#format-issuance-request": {"displayText":"issuance request","export":true,"for_":["format"],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"issuance request","type":"dfn","url":"#format-issuance-request"},
 "#format-issuer-discovery": {"displayText":"issuer discovery","export":true,"for_":["format"],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"issuer discovery","type":"dfn","url":"#format-issuer-discovery"},
 "#format-verification": {"displayText":"verification","export":true,"for_":["format"],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"verification","type":"dfn","url":"#format-verification"},
 "#holder": {"displayText":"holder","export":true,"for_":[],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"holder","type":"dfn","url":"#holder"},
@@ -2807,6 +2818,7 @@ let refsData = {
 "#verifier": {"displayText":"verifier","export":true,"for_":[],"level":"","normative":true,"shortname":"delegation","spec":"delegation","status":"local","text":"verifier","type":"dfn","url":"#verifier"},
 "https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-evt-verification": {"displayText":"EVT verification","export":true,"for_":[],"level":"","normative":true,"shortname":"evp","spec":"evp","status":"anchor-block","text":"evt verification","type":"dfn","url":"https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-evt-verification"},
 "https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-issuer-discovery": {"displayText":"EVP issuer discovery","export":true,"for_":[],"level":"","normative":true,"shortname":"evp","spec":"evp","status":"anchor-block","text":"evp issuer discovery","type":"dfn","url":"https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-issuer-discovery"},
+"https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-token-request": {"displayText":"EVP token request","export":true,"for_":[],"level":"","normative":true,"shortname":"evp","spec":"evp","status":"anchor-block","text":"evp token request","type":"dfn","url":"https://dickhardt.github.io/email-verification/draft-hardt-email-verification.html#name-token-request"},
 "https://dom.spec.whatwg.org/#concept-document-origin": {"displayText":"origin","export":true,"for_":["Document"],"level":"1","normative":true,"shortname":"dom","spec":"dom","status":"current","text":"origin","type":"dfn","url":"https://dom.spec.whatwg.org/#concept-document-origin"},
 "https://fetch.spec.whatwg.org/#concept-request": {"displayText":"request","export":true,"for_":[],"level":"1","normative":true,"shortname":"fetch","spec":"fetch","status":"current","text":"request","type":"dfn","url":"https://fetch.spec.whatwg.org/#concept-request"},
 "https://fetch.spec.whatwg.org/#concept-request-client": {"displayText":"client","export":true,"for_":["request"],"level":"1","normative":true,"shortname":"fetch","spec":"fetch","status":"current","text":"client","type":"dfn","url":"https://fetch.spec.whatwg.org/#concept-request-client"},
@@ -2838,6 +2850,7 @@ let refsData = {
 "https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#hvt-verification": {"displayText":"HVT verification","export":true,"for_":[],"level":"","normative":true,"shortname":"hvp","spec":"hvp","status":"anchor-block","text":"hvt verification","type":"dfn","url":"https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#hvt-verification"},
 "https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#parsing": {"displayText":"HVP parsing","export":true,"for_":[],"level":"","normative":true,"shortname":"hvp","spec":"hvp","status":"anchor-block","text":"hvp parsing","type":"dfn","url":"https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#parsing"},
 "https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#resolution": {"displayText":"HVP resolution","export":true,"for_":[],"level":"","normative":true,"shortname":"hvp","spec":"hvp","status":"anchor-block","text":"hvp resolution","type":"dfn","url":"https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#resolution"},
+"https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#token-request-details": {"displayText":"HVT request","export":true,"for_":[],"level":"","normative":true,"shortname":"hvp","spec":"hvp","status":"anchor-block","text":"hvt request","type":"dfn","url":"https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html#token-request-details"},
 "https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#parsing": {"displayText":"URL handle parsing","export":true,"for_":[],"level":"","normative":true,"shortname":"url-handles","spec":"url-handles","status":"anchor-block","text":"url handle parsing","type":"dfn","url":"https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#parsing"},
 "https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#resolution": {"displayText":"URL handle resolution","export":true,"for_":[],"level":"","normative":true,"shortname":"url-handles","spec":"url-handles","status":"anchor-block","text":"url handle resolution","type":"dfn","url":"https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html#resolution"},
 "https://w3c-fedid.github.io/FedCM/#accounts-endpoint": {"displayText":"accounts endpoint","export":true,"for_":[],"level":"","normative":true,"shortname":"fedcm","spec":"fedcm","status":"anchor-block","text":"accounts endpoint","type":"dfn","url":"https://w3c-fedid.github.io/FedCM/#accounts-endpoint"},
@@ -2856,7 +2869,6 @@ let refsData = {
 "https://w3c-fedid.github.io/FedCM/#disconnect-endpoint": {"displayText":"disconnect endpoint","export":true,"for_":[],"level":"","normative":true,"shortname":"fedcm","spec":"fedcm","status":"anchor-block","text":"disconnect endpoint","type":"dfn","url":"https://w3c-fedid.github.io/FedCM/#disconnect-endpoint"},
 "https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-continue_on": {"displayText":"continue_on","export":true,"for_":["IdentityAssertionResponse"],"level":"1","normative":true,"shortname":"fedcm","spec":"fedcm-1","status":"current","text":"continue_on","type":"dict-member","url":"https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-continue_on"},
 "https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-error": {"displayText":"error","export":true,"for_":["IdentityAssertionResponse"],"level":"1","normative":true,"shortname":"fedcm","spec":"fedcm-1","status":"current","text":"error","type":"dict-member","url":"https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-error"},
-"https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-token": {"displayText":"token","export":true,"for_":["IdentityAssertionResponse"],"level":"1","normative":true,"shortname":"fedcm","spec":"fedcm-1","status":"current","text":"token","type":"dict-member","url":"https://w3c-fedid.github.io/FedCM/#dom-identityassertionresponse-token"},
 "https://w3c-fedid.github.io/FedCM/#dom-identitycredential-token": {"displayText":"token","export":true,"for_":["IdentityCredential"],"level":"1","normative":true,"shortname":"fedcm","spec":"fedcm-1","status":"current","text":"token","type":"attribute","url":"https://w3c-fedid.github.io/FedCM/#dom-identitycredential-token"},
 "https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-email": {"displayText":"email","export":true,"for_":["IdentityProviderAccount"],"level":"1","normative":true,"shortname":"fedcm","spec":"fedcm-1","status":"current","text":"email","type":"dict-member","url":"https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-email"},
 "https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-id": {"displayText":"id","export":true,"for_":["IdentityProviderAccount"],"level":"1","normative":true,"shortname":"fedcm","spec":"fedcm-1","status":"current","text":"id","type":"dict-member","url":"https://w3c-fedid.github.io/FedCM/#dom-identityprovideraccount-id"},
@@ -2881,7 +2893,7 @@ let refsData = {
 "https://w3c-fedid.github.io/FedCM/#send-a-disconnect-request": {"displayText":"send a disconnect request","export":true,"for_":[],"level":"","normative":true,"shortname":"fedcm","spec":"fedcm","status":"anchor-block","text":"send a disconnect request","type":"dfn","url":"https://w3c-fedid.github.io/FedCM/#send-a-disconnect-request"},
 "https://w3c-fedid.github.io/FedCM/#show-a-continuation-dialog": {"displayText":"show a continuation dialog","export":true,"for_":[],"level":"","normative":true,"shortname":"fedcm","spec":"fedcm","status":"anchor-block","text":"show a continuation dialog","type":"dfn","url":"https://w3c-fedid.github.io/FedCM/#show-a-continuation-dialog"},
 "https://w3c-fedid.github.io/FedCM/#well-known-file": {"displayText":"well-known file","export":true,"for_":[],"level":"","normative":true,"shortname":"fedcm","spec":"fedcm","status":"anchor-block","text":"well-known file","type":"dfn","url":"https://w3c-fedid.github.io/FedCM/#well-known-file"},
-"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request": {"displayText":"issuance request","export":true,"for_":[],"level":"","normative":true,"shortname":"userinfo-vc","spec":"userinfo-vc","status":"anchor-block","text":"issuance request","type":"dfn","url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request"},
+"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request": {"displayText":"User Info VC issuance request","export":true,"for_":[],"level":"","normative":true,"shortname":"userinfo-vc","spec":"userinfo-vc","status":"anchor-block","text":"user info vc issuance request","type":"dfn","url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuance-request"},
 "https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuer-metadata": {"displayText":"issuer metadata","export":true,"for_":[],"level":"","normative":true,"shortname":"userinfo-vc","spec":"userinfo-vc","status":"anchor-block","text":"issuer metadata","type":"dfn","url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#issuer-metadata"},
 "https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#kb": {"displayText":"disclosure and key binding","export":true,"for_":[],"level":"","normative":true,"shortname":"userinfo-vc","spec":"userinfo-vc","status":"anchor-block","text":"disclosure and key binding","type":"dfn","url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#kb"},
 "https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#token-types": {"displayText":"token type","export":true,"for_":[],"level":"","normative":true,"shortname":"userinfo-vc","spec":"userinfo-vc","status":"anchor-block","text":"token type","type":"dfn","url":"https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html#token-types"},
