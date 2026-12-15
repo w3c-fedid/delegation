@@ -1362,7 +1362,7 @@ toc.querySelector("nav").addEventListener("click", e => {
 </dd>
         <dd class="break"></dd>
 <dt id="section-2-3.9">Account identifier:</dt>
-        <dd style="margin-left: 1.5em" id="section-2-3.10">The value that identifies, in the issuance request, which of the user's accounts the token is about. Each token type defines what it is.<a href="#section-2-3.10" class="pilcrow">¶</a>
+        <dd style="margin-left: 1.5em" id="section-2-3.10">The identifier, at the issuer, of the user's account that the token is about, which the browser sends in the issuance request. The browser API obtains it from the issuer, for example as the <code>id</code> of a FedCM account (<span>[<a href="#FEDCM" class="cite xref">FEDCM</a>]</span>), whether the browser fetched it from the accounts endpoint or the issuer pushed it with the Login Status API. It is the same for every token type.<a href="#section-2-3.10" class="pilcrow">¶</a>
 </dd>
         <dd class="break"></dd>
 <dt id="section-2-3.11">Holder key:</dt>
@@ -1538,7 +1538,7 @@ toc.querySelector("nav").addEventListener("click", e => {
               <code>format</code> (REQUIRED): The token type (<a href="#token-types" class="auto internal xref">Section 6</a>) of the requested token, such as <code>userinfo+jwt</code>.<a href="#section-5-2.4.2.1" class="pilcrow">¶</a>
 </li>
             <li class="compact" id="section-5-2.4.2.2">
-              <code>account_id</code> (REQUIRED): The account identifier of the account that the token is about. Each token type defines what it is: for a User Info VC, it is the account's identifier at the issuer, for example the <code>id</code> of a FedCM account (<span>[<a href="#FEDCM" class="cite xref">FEDCM</a>]</span>).<a href="#section-5-2.4.2.2" class="pilcrow">¶</a>
+              <code>account_id</code> (REQUIRED): The account identifier of the account that the token is about, for example the <code>id</code> of a FedCM account (<span>[<a href="#FEDCM" class="cite xref">FEDCM</a>]</span>), whatever the token type.<a href="#section-5-2.4.2.2" class="pilcrow">¶</a>
 </li>
           </ul>
 </li>
@@ -1566,11 +1566,13 @@ Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="..."; \
 <ol start="1" type="1" class="compact type-1" id="section-5-7">
 <li id="section-5-7.1">Verifies the request headers, the HTTP Message Signature, and the <code>Content-Digest</code>, as in the request verification of <span>[<a href="#EVP" class="cite xref">EVP</a>]</span>, with <code>webidentity</code> in place of <code>email-verification</code> as the expected <code>Sec-Fetch-Dest</code>.<a href="#section-5-7.1" class="pilcrow">¶</a>
 </li>
-        <li id="section-5-7.2">Verifies that <code>format</code> is one of its <code>formats</code> (<a href="#issuer-metadata" class="auto internal xref">Section 4.2</a>), and that <code>account_id</code> is a valid account identifier for that token type. If not, it returns an <code>invalid_request</code> error.<a href="#section-5-7.2" class="pilcrow">¶</a>
+        <li id="section-5-7.2">Verifies that <code>format</code> is one of its <code>formats</code> (<a href="#issuer-metadata" class="auto internal xref">Section 4.2</a>). If not, it returns an <code>invalid_request</code> error.<a href="#section-5-7.2" class="pilcrow">¶</a>
 </li>
         <li id="section-5-7.3">Checks that the cookies represent a signed-in user who has the account that <code>account_id</code> identifies. If not, it returns an <code>authentication_required</code> error.<a href="#section-5-7.3" class="pilcrow">¶</a>
 </li>
-        <li id="section-5-7.4">Creates a token of the requested type, whose <code>cnf</code> claim contains the public key of the <code>Signature-Key</code> header, including its <code>alg</code> member, and returns it as the value of <code>issuance_token</code> in an <code>application/json</code> response, as in <span>[<a href="#EVP" class="cite xref">EVP</a>]</span>:<a href="#section-5-7.4" class="pilcrow">¶</a>
+        <li id="section-5-7.4">Checks that it can issue a token of that type about that account, for example that the account has a handle, for the Handle Verification Token of <span>[<a href="#HVP" class="cite xref">HVP</a>]</span>. If not, it returns an <code>invalid_request</code> error.<a href="#section-5-7.4" class="pilcrow">¶</a>
+</li>
+        <li id="section-5-7.5">Creates a token of the requested type about that account, whose <code>cnf</code> claim contains the public key of the <code>Signature-Key</code> header, including its <code>alg</code> member, and returns it as the value of <code>issuance_token</code> in an <code>application/json</code> response, as in <span>[<a href="#EVP" class="cite xref">EVP</a>]</span>:<a href="#section-5-7.5" class="pilcrow">¶</a>
 </li>
       </ol>
 <div class="lang-json sourcecode" id="section-5-8">
@@ -1601,11 +1603,9 @@ Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="..."; \
 <ul class="compact">
 <li class="compact" id="section-6-4.1">its <code>typ</code>, and its media type registration;<a href="#section-6-4.1" class="pilcrow">¶</a>
 </li>
-        <li class="compact" id="section-6-4.2">its account identifier: what the browser sends as <code>account_id</code> in the issuance request (<a href="#issuance-request" class="auto internal xref">Section 5</a>);<a href="#section-6-4.2" class="pilcrow">¶</a>
+        <li class="compact" id="section-6-4.2">the claims of its Issuer-signed JWT, in addition to the ones above, and which ones are in the clear and which are selectively disclosable; and<a href="#section-6-4.2" class="pilcrow">¶</a>
 </li>
-        <li class="compact" id="section-6-4.3">the claims of its Issuer-signed JWT, in addition to the ones above, and which ones are in the clear and which are selectively disclosable; and<a href="#section-6-4.3" class="pilcrow">¶</a>
-</li>
-        <li class="compact" id="section-6-4.4">its <em>authority check</em>: the steps that the holder and the verifier perform, in addition to verifying the issuer's signature, to check that the issuer is an authority for the claims. For example, the Handle Verification Token of <span>[<a href="#HVP" class="cite xref">HVP</a>]</span> resolves the handle in its <code>handle</code> claim and checks that it names the token's <code>iss</code>. The authority check can be empty, if the issuer is the authority for the claims, as for the User Info VC.<a href="#section-6-4.4" class="pilcrow">¶</a>
+        <li class="compact" id="section-6-4.3">its <em>authority check</em>: the steps that the holder and the verifier perform, in addition to verifying the issuer's signature, to check that the issuer is an authority for the claims. For example, the Handle Verification Token of <span>[<a href="#HVP" class="cite xref">HVP</a>]</span> resolves the handle in its <code>handle</code> claim and checks that it names the token's <code>iss</code>. The authority check can be empty, if the issuer is the authority for the claims, as for the User Info VC.<a href="#section-6-4.3" class="pilcrow">¶</a>
 </li>
       </ul>
 </section>
@@ -1618,11 +1618,9 @@ Signature-Key: sig=hwk;kty="EC";crv="P-256";x="...";y="..."; \
 <p id="section-7-1">A User Info VC is a token (<a href="#token-types" class="auto internal xref">Section 6</a>) whose:<a href="#section-7-1" class="pilcrow">¶</a></p>
 <ul class="compact">
 <li class="compact" id="section-7-2.1">
-          <code>typ</code> is <code>userinfo+jwt</code>;<a href="#section-7-2.1" class="pilcrow">¶</a>
+          <code>typ</code> is <code>userinfo+jwt</code>; and<a href="#section-7-2.1" class="pilcrow">¶</a>
 </li>
-        <li class="compact" id="section-7-2.2">account identifier is the account's identifier at the issuer, which the browser API obtains from the issuer, for example the <code>id</code> of a FedCM account (<span>[<a href="#FEDCM" class="cite xref">FEDCM</a>]</span>); and<a href="#section-7-2.2" class="pilcrow">¶</a>
-</li>
-        <li class="compact" id="section-7-2.3">authority check is empty: the issuer is the authority for its own claims.<a href="#section-7-2.3" class="pilcrow">¶</a>
+        <li class="compact" id="section-7-2.2">authority check is empty: the issuer is the authority for its own claims.<a href="#section-7-2.2" class="pilcrow">¶</a>
 </li>
       </ul>
 <p id="section-7-3">Each of the user's claims is a selectively disclosable top-level claim, rather than a claim in the clear. Claims are named and have the values of the standard claims of OpenID Connect (<span>[<a href="#OIDC" class="cite xref">OIDC</a>]</span>), such as <code>name</code>, <code>given_name</code>, <code>family_name</code>, <code>email</code>, <code>email_verified</code>, and <code>picture</code>, and of the members of a FedCM account (<span>[<a href="#FEDCM" class="cite xref">FEDCM</a>]</span>), such as <code>name</code>, <code>email</code>, <code>tel</code>, <code>username</code>, and <code>picture</code>. A browser API can then disclose a claim if its name is one of the fields that the verifier requested, without mapping between taxonomies.<a href="#section-7-3" class="pilcrow">¶</a></p>

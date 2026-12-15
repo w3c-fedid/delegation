@@ -150,16 +150,16 @@ A token's **format** says what kind of token it is. The issuer lists the formats
 
 The browser supports other formats through this API too, which other documents define:
 
-| Format | Vouches for | Defined by | Account ID member | Issuer discovery | Authority |
+| Format | Vouches for | Defined by | Identifier member | Issuer discovery | Authority |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| `userinfo+jwt` | profile claims (e.g. a name) | [User Info VC](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html) | `id` | | the issuer itself |
+| `userinfo+jwt` | profile claims (e.g. a name) | [User Info VC](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html) | | | the issuer itself |
 | `evt+jwt` | an email address | [EVP](https://github.com/dickhardt/email-verification) | `email` | DNS (`_email-verification`) | the email domain, via DNS |
 | `hvt+jwt` | a handle, e.g. `@alice.example` | [HVP](https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html) | `handle` | handle resolution | whoever the handle names, via resolution |
 | `uvt+jwt` | a URL, e.g. `https://alice.example` | [URL handles](https://samuelgoto.github.io/handle-verification/draft-goto-url-handle-verification.html) | `handle` | URL resolution | whoever the URL names, via resolution |
 
 For each format, the browser knows:
 
-* **the account ID member**: the account member that identifies the account, which the browser sends as the `account_id` of the issuance request. For `userinfo+jwt`, it is the account's `id`. For the others, it is the identifier that the token vouches for (e.g. `"email": "alice@example.com"` or `"handle": "@alice.example"`), which the browser shows in the account chooser so that the user knows what the verifier will learn, and which makes the request the same whether the user picked an account or typed the identifier;
+* **the identifier member**: for the formats that vouch for an identifier, the account member that has it (e.g. `"email": "alice@example.com"` or `"handle": "@alice.example"`). The browser only offers the accounts that have it, and shows it in the account chooser, so that the user knows what the verifier will learn. It isn't what identifies the account in the issuance request: that's the account's `id` (except for `evt+jwt`, whose EVP token request sends the email address);
 * **how to discover the issuer** of an identifier that the user types, if the format can: for example, by looking up the email domain's DNS record, or by resolving the handle. Other APIs can use this to find the issuer of a typed identifier; and
 * **how to check the authority** of the issuer, after issuance: for `userinfo+jwt`, the issuer is the authority for its own claims, but for the others, the browser (and the verifier) resolve the identifier, and check that it names the token's `iss`. That's what lets a verifier accept, for example, a verified handle from an issuer it has never heard of.
 
@@ -193,7 +193,7 @@ The `id_assertion_endpoint` reveals to the IdP who the RP is (e.g. through the C
 
 The accounts endpoint is the same as in vanilla FedCM, except that, for formats like `evt+jwt` and `hvt+jwt`, each account carries the identifier that the format vouches for (e.g. `"handle": "@alice.example"`).
 
-When the user picks an account, the browser generates a new key pair, and sends the `vc_issuance_endpoint` the issuance request of [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html): a JSON body with the `format` and the `account_id`, signed with the key pair as in the Email Verification Protocol, and with the user's cookies:
+When the user picks an account, the browser generates a new key pair, and sends the `vc_issuance_endpoint` the issuance request of [User Info Verifiable Credentials](https://w3c-fedid.github.io/delegation/draft-goto-userinfo-vc.html): a JSON body with the `format` and the `account_id`, which is the account's `id` (as the accounts endpoint returns it, or as the IdP pushes it with the Login Status API), whatever the format, signed with the key pair as in the Email Verification Protocol, and with the user's cookies:
 
 ```
 POST /issue HTTP/1.1

@@ -134,7 +134,7 @@ Token type:
 : A kind of token that an issuer can issue with the issuance request, identified by the `typ` of its JWT header, such as `userinfo+jwt`. See (#token-types).
 
 Account identifier:
-: The value that identifies, in the issuance request, which of the user's accounts the token is about. Each token type defines what it is.
+: The identifier, at the issuer, of the user's account that the token is about, which the browser sends in the issuance request. The browser API obtains it from the issuer, for example as the `id` of a FedCM account ([@?FEDCM]), whether the browser fetched it from the accounts endpoint or the issuer pushed it with the Login Status API. It is the same for every token type.
 
 Holder key:
 : A key pair that the browser generates for a single issuance request, whose public key the token is bound to.
@@ -239,7 +239,7 @@ The issuance request is the token request of [@!EVP], including its use of HTTP 
 - The request includes the issuer's cookies, has an `Origin` header with the value `null`, and has no `Referer` header, so that it doesn't reveal the verifier.
 - The request body is a JSON object with the following members, and nothing else:
   - `format` (REQUIRED): The token type ((#token-types)) of the requested token, such as `userinfo+jwt`.
-  - `account_id` (REQUIRED): The account identifier of the account that the token is about. Each token type defines what it is: for a User Info VC, it is the account's identifier at the issuer, for example the `id` of a FedCM account ([@?FEDCM]).
+  - `account_id` (REQUIRED): The account identifier of the account that the token is about, for example the `id` of a FedCM account ([@?FEDCM]), whatever the token type.
 
 Example:
 
@@ -265,9 +265,10 @@ Note that nothing in the request identifies the verifier: no `client_id`, no non
 On receipt of an issuance request, the issuer:
 
 1. Verifies the request headers, the HTTP Message Signature, and the `Content-Digest`, as in the request verification of [@!EVP], with `webidentity` in place of `email-verification` as the expected `Sec-Fetch-Dest`.
-2. Verifies that `format` is one of its `formats` ((#issuer-metadata)), and that `account_id` is a valid account identifier for that token type. If not, it returns an `invalid_request` error.
+2. Verifies that `format` is one of its `formats` ((#issuer-metadata)). If not, it returns an `invalid_request` error.
 3. Checks that the cookies represent a signed-in user who has the account that `account_id` identifies. If not, it returns an `authentication_required` error.
-4. Creates a token of the requested type, whose `cnf` claim contains the public key of the `Signature-Key` header, including its `alg` member, and returns it as the value of `issuance_token` in an `application/json` response, as in [@!EVP]:
+4. Checks that it can issue a token of that type about that account, for example that the account has a handle, for the Handle Verification Token of [@?HVP]. If not, it returns an `invalid_request` error.
+5. Creates a token of the requested type about that account, whose `cnf` claim contains the public key of the `Signature-Key` header, including its `alg` member, and returns it as the value of `issuance_token` in an `application/json` response, as in [@!EVP]:
 
 ```json
 {"issuance_token":"eyJ0eXAiOiJ1c2VyaW5mbytqd3QiLCJhbGciOiJFUzI1NiJ9...~"}
@@ -289,7 +290,6 @@ A token type is a kind of token that an issuer can issue with the issuance reque
 A document that defines a token type defines:
 
 - its `typ`, and its media type registration;
-- its account identifier: what the browser sends as `account_id` in the issuance request ((#issuance-request));
 - the claims of its Issuer-signed JWT, in addition to the ones above, and which ones are in the clear and which are selectively disclosable; and
 - its *authority check*: the steps that the holder and the verifier perform, in addition to verifying the issuer's signature, to check that the issuer is an authority for the claims. For example, the Handle Verification Token of [@?HVP] resolves the handle in its `handle` claim and checks that it names the token's `iss`. The authority check can be empty, if the issuer is the authority for the claims, as for the User Info VC.
 
@@ -297,8 +297,7 @@ A document that defines a token type defines:
 
 A User Info VC is a token ((#token-types)) whose:
 
-- `typ` is `userinfo+jwt`;
-- account identifier is the account's identifier at the issuer, which the browser API obtains from the issuer, for example the `id` of a FedCM account ([@?FEDCM]); and
+- `typ` is `userinfo+jwt`; and
 - authority check is empty: the issuer is the authority for its own claims.
 
 Each of the user's claims is a selectively disclosable top-level claim, rather than a claim in the clear. Claims are named and have the values of the standard claims of OpenID Connect ([@?OIDC]), such as `name`, `given_name`, `family_name`, `email`, `email_verified`, and `picture`, and of the members of a FedCM account ([@?FEDCM]), such as `name`, `email`, `tel`, `username`, and `picture`. A browser API can then disclose a claim if its name is one of the fields that the verifier requested, without mapping between taxonomies.

@@ -344,13 +344,14 @@ To <dfn>fetch a delegated credential</dfn> given an {{IdentityProviderAccount}} 
 1. Let |accountId| be |account|["{{IdentityProviderAccount/id}}"].
 1. If |provider|["{{IdentityProviderRequestOptions/nonce}}"] doesn't [=map/exist=], return
     failure.
-1. If |account|[|format|'s [=format/account ID member=]] doesn't [=map/exist=], return failure.
+1. If |format| has an [=format/identifier member=], and |account|[|format|'s
+    [=format/identifier member=]] doesn't [=map/exist=], return failure.
 1. Let |issuanceUrl| be the result of [=computing the manifest URL=] given |provider|,
     |config|["{{IdentityProviderAPIConfig/vc_issuance_endpoint}}"], and |globalObject|. If
     |issuanceUrl| is failure, return failure.
 1. Let |holderKey| be a new [=holder key=].
-1. Let |request| be |format|'s [=format/issuance request=] to |issuanceUrl|, for the account
-    identifier |account|[|format|'s [=format/account ID member=]], signed with |holderKey|, as a
+1. Let |request| be |format|'s [=format/issuance request=] to |issuanceUrl|, for |account|, signed
+    with |holderKey|, as a
     new [=request=] whose [=request/client=] is null, whose [=request/origin=] is a new
     [=opaque origin=], whose [=request/referrer policy=] is "`no-referrer`", whose
     [=request/credentials mode=] is "`include`", whose [=request/mode=] is "`no-cors`", whose
@@ -496,30 +497,33 @@ In [=fetch the config file=], after the step that converts the response to an
 The user agent supports some set of [=formats=]. For each [=format=] it supports, the user agent
 knows:
 
-* its <span id="format-identifier-member"></span><dfn for=format>account ID member</dfn>: the
-    {{IdentityProviderAccount}} member that identifies the account. The user agent sends its value
-    as the account identifier of the [=format/issuance request=], and doesn't offer the accounts that
-    don't have it. For the [=formats=] that vouch for an identifier, such as an email address or a
-    handle, it is that identifier, which the [=RP=] learns, and which the user agent shows in the
-    account chooser so that the user knows;
+* its <span id="format-account-id-member"></span><dfn for=format>identifier member</dfn>, if any:
+    the {{IdentityProviderAccount}} member that has the identifier that tokens of this [=format=]
+    vouch for, such as an email address or a handle. The user agent doesn't offer the accounts that
+    don't have it. It is the identifier that the [=RP=] learns, so the user agent shows it in the
+    account chooser, so that the user knows;
 * its <dfn for=format>issuance request</dfn>: the request that the user agent sends to the
-    [=VC issuance endpoint=] to get a token of this [=format=], as the [=format=]'s document
-    defines it, including its headers, its body, and where its response has the token;
+    [=VC issuance endpoint=] to get a token of this [=format=] about an account, as the
+    [=format=]'s document defines it, including its headers, its body, and where its response has
+    the token. For the [=formats=] that use the [=User Info VC issuance request|issuance request=]
+    of [[USERINFO-VC]], its account identifier is the account's {{IdentityProviderAccount/id}}, as
+    the [=accounts endpoint=] returns it or the [=IDP=] pushes it with the Login Status API
+    [[FEDCM]], whatever the [=format=];
 * its <dfn for=format>verification</dfn>: the steps that the user agent runs, as the holder, to
     verify a token of this [=format=], including checking that the [=issuer=] is an authority for
     its claims; and
 * its <dfn for=format>issuer discovery</dfn>, if any: the steps that find the [=issuer=] of an
     identifier that the user typed, and return the identifier, in the same form as the value of
-    the [=format/account ID member=] (for example, `@alice.example` when the user typed
+    the [=format/identifier member=] (for example, `@alice.example` when the user typed
     `Alice.Example`), and the [=issuer=]'s [=/origin=], or failure.
 
 This specification defines the user agent's support for the following [=formats=]:
 
 <table class="data">
-<thead><tr><th>[=Format=]<th>Defined by<th>[=format/Account ID member=]<th>[=format/Issuance request=]<th>[=format/Verification=]<th>[=format/Issuer discovery=]
+<thead><tr><th>[=Format=]<th>Defined by<th>[=format/Identifier member=]<th>[=format/Issuance request=]<th>[=format/Verification=]<th>[=format/Issuer discovery=]
 <tbody>
-<tr><td>`userinfo+jwt`<td>[[USERINFO-VC]]<td>{{IdentityProviderAccount/id}}<td>The [=User Info VC issuance request|issuance request=] of [[USERINFO-VC]]<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is empty<td>None
-<tr><td>`evt+jwt`<td>[[EVP]]<td>{{IdentityProviderAccount/email}}<td>The [=EVP token request=] of [[EVP]]<td>The [=EVT verification=] of [[EVP]], which checks the email domain's DNS delegation to `iss`<td>The [=EVP issuer discovery=] of the typed email address
+<tr><td>`userinfo+jwt`<td>[[USERINFO-VC]]<td>None<td>The [=User Info VC issuance request|issuance request=] of [[USERINFO-VC]]<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is empty<td>None
+<tr><td>`evt+jwt`<td>[[EVP]]<td>{{IdentityProviderAccount/email}}<td>The [=EVP token request=] of [[EVP]], for the account's {{IdentityProviderAccount/email}}<td>The [=EVT verification=] of [[EVP]], which checks the email domain's DNS delegation to `iss`<td>The [=EVP issuer discovery=] of the typed email address
 <tr><td>`hvt+jwt`<td>[[HVP]]<td>{{IdentityProviderAccount/handle}}<td>The [=HVT request=] of [[HVP]], which is the [=User Info VC issuance request|issuance request=] of [[USERINFO-VC]]<td>The [=token verification=] of [[USERINFO-VC]], whose authority check is the [=HVT verification=] of [[HVP]], which resolves the handle<td>[=HVP parsing|Parse=] the typed handle, and take the authorized issuer of its [=HVP resolution=]
 <tr><td>`uvt+jwt`<td>[[URL-HANDLES]]<td>{{IdentityProviderAccount/handle}}<td>As for `hvt+jwt`<td>As for `hvt+jwt`, with the [=URL handle resolution=] of [[URL-HANDLES]]<td>[=URL handle parsing|Parse=] the typed URL, and take the authorized issuer of its [=URL handle resolution=]
 </table>
@@ -592,8 +596,9 @@ partial dictionary IdentityProviderAccount {
     :   <dfn>handle</dfn>
     ::  The account's handle, as it is displayed: a domain handle [[HVP]] with a leading `@`, for
         example `"@alice.example"`, or a URL handle [[URL-HANDLES]], for example
-        `"https://social.example/users/alice"`. It is the [=format/account ID member=] of `hvt+jwt`
-        and `uvt+jwt`.
+        `"https://social.example/users/alice"`. It is the [=format/identifier member=] of `hvt+jwt`
+        and `uvt+jwt`. The user agent shows it in the account chooser, but sends the account's
+        {{IdentityProviderAccount/id}}, rather than its handle, in the [=format/issuance request=].
 </dl>
 
 Note: This is separate from {{IdentityProviderAccount/username}}, which an [=IDP=] can use for any
@@ -609,7 +614,7 @@ In [=filter accounts=], insert the following step before the step that returns
 
 1. If the provider's [=config file=] is a [=delegated config=], and [=select a format=] doesn't
     return failure for it, remove from <var ignore>accountList</var> every account that doesn't have
-    that [=format=]'s [=format/account ID member=].
+    that [=format=]'s [=format/identifier member=], if it has one.
 
 </div>
 
@@ -647,7 +652,7 @@ requests about the selected account's identifier, without credentials and withou
 the user selected the account. The DNS resolver and the servers involved can observe that someone
 is verifying that identifier, and when. See the privacy considerations of [[EVP]] and [[HVP]].
 
-The [=format/account ID member=] of these [=formats=] is, by design, a stable identifier that the
+The [=format/identifier member=] of these [=formats=] is, by design, a stable identifier that the
 [=RP=] learns. The user agent shows it in the account chooser, so that the user knows.
 
 <!-- ============================================================ -->
