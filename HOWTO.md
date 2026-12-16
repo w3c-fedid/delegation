@@ -15,11 +15,11 @@ The specs are:
 * [IdP Registration API](https://w3c-fedid.github.io/idp-registration/).
 
 > [!WARNING]
-> This is an experimental implementation, behind flags, and some of it doesn't match the specs yet. Each place where it differs is marked with `⚠️` and links to the Chromium issue that tracks the fix. **The API will change when those issues are fixed.** They all block the umbrella issue [crbug.com/597444005](https://issues.chromium.org/issues/597444005).
+> This is an experimental implementation, behind flags, and some of it doesn't match the specs yet. Each place where it differs is marked with `⚠️` and links to the Chromium issue that tracks the fix. **The API will change when those issues are fixed.** They all block the umbrella issue [crbug.com/597444005](https://issues.chromium.org/issues/597444005). If you already followed an earlier version of this guide, see the [changelog](#changelog) for what to change.
 
 ## Setting up Chrome
 
-1. Install [Chrome Canary](https://www.google.com/chrome/canary/). You need a build from December 16, 2026 or later, which has the `hvt+jwt` support.
+1. Install [Chrome Canary](https://www.google.com/chrome/canary/). You need a build from December 16, 2026 or later, which has the `hvt+jwt` support, and from December 17, 2026 (`main@{#1775202}`) or later for [part 2](#part-2-delegation-with-the-idp-registration-api).
 2. Open `chrome://flags` and enable:
    * `#fedcm-delegation`, for both parts.
    * `#fedcm-idp-registration` and `#fedcm-lightweight-mode`, for [part 2](#part-2-delegation-with-the-idp-registration-api) only.
@@ -361,9 +361,9 @@ Add, to the config file of part 1:
 ```jsonc
 {
   // ...
-  // ⚠️ The spec calls this "federations", and reads it from the well-known file:
-  // https://issues.chromium.org/issues/597450132
-  "types": ["https://atproto.com"]
+  // ⚠️ The spec reads this from the well-known file, as part of register():
+  // https://issues.chromium.org/issues/597451015
+  "federations": ["https://atproto.com"]
 }
 ```
 
@@ -395,12 +395,10 @@ const { token } = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
-      // ⚠️ The spec uses `federation: "https://atproto.com"` instead of
-      // `configURL: "any"` and `type`:
-      // https://issues.chromium.org/issues/597450430 and
+      // ⚠️ The spec doesn't need `configURL: "any"` along with `federation`:
       // https://issues.chromium.org/issues/597450919
       configURL: "any",
-      type: "https://atproto.com",
+      federation: "https://atproto.com",
       nonce,
       clientId: "unused",  // ⚠️ https://issues.chromium.org/issues/597450412
       fields: [],          // ⚠️ https://issues.chromium.org/issues/597450748
@@ -418,3 +416,24 @@ The verifier verifies the token exactly as in part 1. That's the point: it doesn
 * Negotiating the signing algorithm between the verifier and the issuer.
 
 Please file bugs against [Blink > Identity > FedCM](https://issues.chromium.org/issues/new?component=1456331), and send feedback on the specs in this repo's issues.
+
+## Changelog
+
+Newest first. If you already followed an earlier version of this guide, each entry says what you need to change when you update Chrome Canary.
+
+| Date | Change | Affects |
+|---|---|---|
+| December 17, 2026 | [`type` renamed to `federation`](#december-17-2026-type-renamed-to-federation) | Part 2 |
+| December 16, 2026 | [First version of this guide](#december-16-2026-first-version) | — |
+
+### December 17, 2026: `type` renamed to `federation`
+
+In Chrome Canary from December 17, 2026 (`main@{#1775202}`), the IdP Registration API's "type" was renamed to "federation" ([crbug.com/597450132](https://issues.chromium.org/issues/597450132), [crbug.com/597450430](https://issues.chromium.org/issues/597450430)). The old names no longer work. Only [part 2](#part-2-delegation-with-the-idp-registration-api) is affected:
+
+* **Issuers:** rename `"types"` to `"federations"` in the [config file](#1-list-the-federation-in-the-config-file).
+* **Verifiers:** rename `type` to `federation` in [`navigator.credentials.get()`](#the-verifier-1). It still goes along with `configURL: "any"`.
+* **Issuers with an `id_assertion_endpoint`:** the request now has `federation=` instead of `type=`. The `vc_issuance_endpoint` isn't affected.
+
+### December 16, 2026: first version
+
+The first version of this guide, for Chrome Canary from December 16, 2026, which has the `hvt+jwt` support.
