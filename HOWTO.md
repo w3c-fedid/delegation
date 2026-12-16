@@ -147,14 +147,14 @@ The issuer:
 
 1. Checks `Sec-Fetch-Dest: webidentity`, the `Content-Digest`, and the signature, with the public key in `Signature-Key`.
 2. Checks that the cookies belong to a signed-in user who has the account `account_id`, which is its `id`.
-3. Returns an HVT: a JWT with `typ: "hvt+jwt"`, followed by `~`, whose `cnf.jwk` is the key from `Signature-Key`.
+3. Returns an HVT: a JWT with `typ: "hvt+jwt"`, whose `cnf.jwk` is the key from `Signature-Key`, followed by `~` and by the account's profile claims, such as its name, email and picture, as [SD-JWT](https://www.rfc-editor.org/rfc/rfc9901) disclosures (see "Profile Claims" in [HVP](https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html)). The browser only gives the verifier the ones that it asked for, and that the user agreed to share.
 
 Here's a sketch in Node.js, using [`jose`](https://github.com/panva/jose) to sign the HVT and WebCrypto to verify the request:
 
 ```js
 import express from "express";
-import { SignJWT, importJWK } from "jose";
-import { createHash, webcrypto } from "node:crypto";
+import { SignJWT, importJWK, base64url } from "jose";
+import { createHash, randomBytes, webcrypto } from "node:crypto";
 
 const ISSUER = "https://issuer.example";
 const signingKey = await importJWK(PRIVATE_JWK, "ES256");  // The private half of jwks.json.
@@ -178,18 +178,31 @@ app.post("/issue", express.raw({ type: "application/json" }), async (req, res) =
     return res.status(401).json({ error: { code: "authentication_required" } });
   }
 
-  // 3. Issue an HVT bound to the holder key.
+  // 3. The profile claims, as selective disclosures: [salt, name, value].
+  // ⚠️ Chrome fails if the HVT doesn't have every field that the verifier
+  // requests (by default, name, email and picture), whereas the spec only
+  // discloses the ones it has: https://issues.chromium.org/issues/597450748
+  const disclosures = [["name", account.name], ["email", account.email], ["picture", account.picture]]
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => base64url.encode(
+      JSON.stringify([base64url.encode(randomBytes(16)), name, value])));
+  const digest = (d) => base64url.encode(createHash("sha256").update(d).digest());
+
+  // 4. Issue an HVT bound to the holder key.
   const hvt = await new SignJWT({
     handle: account.handle,  // Normalized, without the "@": "alice.example".
     sub: account.did,        // The DID the handle resolves to.
     cnf: { jwk: holderKey },
+    _sd: disclosures.map(digest),
+    _sd_alg: "sha-256",
   })
     .setProtectedHeader({ alg: "ES256", kid: "2026-12", typ: "hvt+jwt" })
     .setIssuer(ISSUER)
     .setIssuedAt()
     .sign(signingKey);
 
-  res.json({ issuance_token: hvt + "~" });
+  // "<HVT>~<disclosure>~...~<disclosure>~"
+  res.json({ issuance_token: [hvt, ...disclosures].map((part) => part + "~").join("") });
 });
 ```
 
@@ -265,14 +278,13 @@ signInButton.onclick = async () => {
         // ⚠️ Not needed by the spec (the issuer never sees it), but Chrome
         // still requires it: https://issues.chromium.org/issues/597450412
         clientId: "unused",
-        // ⚠️ Without this, Chrome asks for the name, email and picture
-        // disclosures, which an HVT doesn't have, and fails:
-        // https://issues.chromium.org/issues/597450748
-        fields: [],
+        // Optional: the profile claims to ask for. The default is
+        // ["name", "email", "picture"], and [] asks for the handle only.
+        fields: ["name", "picture"],
       }],
     },
   });
-  await sendTokenToServer(token);  // "<HVT>~<KB-JWT>"
+  await sendTokenToServer(token);  // "<HVT>~<disclosure>~...~<KB-JWT>"
 };
 ```
 
@@ -287,16 +299,26 @@ The verifier MUST verify the token itself, and resolve the handle itself (see "H
 import { jwtVerify, decodeJwt, importJWK, createRemoteJWKSet, base64url } from "jose";
 import { createHash } from "node:crypto";
 
-// Returns {did, handle} if `token` proves that the user controls `handle`.
+// Returns {did, handle, profile} if `token` proves that the user controls `handle`.
 async function verifyHandleToken(token, { nonce, origin = "https://rp.example" }) {
-  const [hvt, kbJwt] = token.split("~");
+  const parts = token.split("~");
+  const [hvt, disclosures, kbJwt] = [parts[0], parts.slice(1, -1), parts.at(-1)];
+  const digest = (d) => base64url.encode(createHash("sha256").update(d).digest());
 
   // 1. The HVT: signed by its issuer, with the keys of the issuer's metadata.
   const { iss } = decodeJwt(hvt);
   const metadata = await (await fetch(new URL("/.well-known/web-identity", iss))).json();
   const jwks = createRemoteJWKSet(new URL(metadata.jwks_uri, iss));
-  const { payload: { handle, sub, cnf } } =
+  const { payload: { handle, sub, cnf, _sd = [] } } =
     await jwtVerify(hvt, jwks, { issuer: iss, typ: "hvt+jwt", maxTokenAge: "5m" });
+
+  // The profile claims that the browser disclosed, vouched for by the issuer.
+  const profile = {};
+  for (const d of disclosures) {
+    if (!_sd.includes(digest(d))) throw new Error("Unknown disclosure");
+    const [, name, value] = JSON.parse(new TextDecoder().decode(base64url.decode(d)));
+    profile[name] = value;
+  }
 
   // 2. The issuer is the authority for the handle, and the handle is the DID's.
   const { did, issuer } = await resolveHandle(handle);
@@ -307,11 +329,13 @@ async function verifyHandleToken(token, { nonce, origin = "https://rp.example" }
   const { payload: kb } = await jwtVerify(kbJwt, holderKey,
       { audience: origin, typ: "kb+jwt", maxTokenAge: "5m" });
   if (kb.nonce !== nonce) throw new Error("Wrong nonce");
-  const sdHash = base64url.encode(createHash("sha256").update(hvt + "~").digest());
-  if (kb.sd_hash !== sdHash) throw new Error("Wrong sd_hash");
+  // The hash of everything before the KB-JWT: "<HVT>~<disclosure>~...~".
+  if (kb.sd_hash !== digest(token.slice(0, token.lastIndexOf("~") + 1))) {
+    throw new Error("Wrong sd_hash");
+  }
 
   // Identify the account by its DID: handles can change.
-  return { did: sub, handle };
+  return { did: sub, handle, profile };
 }
 ```
 
@@ -401,7 +425,6 @@ const { token } = await navigator.credentials.get({
       federation: "https://atproto.com",
       nonce,
       clientId: "unused",  // ⚠️ https://issues.chromium.org/issues/597450412
-      fields: [],          // ⚠️ https://issues.chromium.org/issues/597450748
     }],
   },
 });
@@ -421,12 +444,20 @@ Please file bugs against [Blink > Identity > FedCM](https://issues.chromium.org/
 
 Newest first. If you already followed an earlier version of this guide, each entry says what you need to change when you update Chrome Canary.
 
-| Date | Change | Affects |
-|---|---|---|
-| December 17, 2026 | [`type` renamed to `federation`](#december-17-2026-type-renamed-to-federation) | Part 2 |
-| December 16, 2026 | [First version of this guide](#december-16-2026-first-version) | — |
+| Date | Change | Affects | Chrome Canary |
+|---|---|---|---|
+| December 16, 2026 | [Profile claims in the HVT](#december-16-2026-profile-claims-in-the-hvt) | Parts 1 and 2 | Any |
+| December 16, 2026 | [`type` renamed to `federation`](#december-16-2026-type-renamed-to-federation) | Part 2 | From December 17, 2026 |
+| December 15, 2026 | [First version of this guide](#december-15-2026-first-version) | — | From December 16, 2026 |
 
-### December 17, 2026: `type` renamed to `federation`
+### December 16, 2026: profile claims in the HVT
+
+[HVP](https://samuelgoto.github.io/handle-verification/draft-goto-handle-verification.html) now lets an HVT have profile claims, such as `name`, `email` and `picture`, as selective disclosures, like a User Info VC. So verifiers can ask for them along with the handle, including with the default `fields`. Nothing changed in Chrome:
+
+* **Issuers:** add the account's name, email and picture to the HVT, as [disclosures](#5-the-issuance-endpoint). ⚠️ Until [crbug.com/597450748](https://issues.chromium.org/issues/597450748) is fixed, Chrome fails if the HVT doesn't have every field that the verifier requests.
+* **Verifiers:** you no longer need `fields: []`. If you ask for profile claims, [verify their disclosures](#2-verify-the-token-on-the-server), and compute the `sd_hash` over the disclosures too.
+
+### December 16, 2026: `type` renamed to `federation`
 
 In Chrome Canary from December 17, 2026 (`main@{#1775202}`), the IdP Registration API's "type" was renamed to "federation" ([crbug.com/597450132](https://issues.chromium.org/issues/597450132), [crbug.com/597450430](https://issues.chromium.org/issues/597450430)). The old names no longer work. Only [part 2](#part-2-delegation-with-the-idp-registration-api) is affected:
 
@@ -434,6 +465,6 @@ In Chrome Canary from December 17, 2026 (`main@{#1775202}`), the IdP Registratio
 * **Verifiers:** rename `type` to `federation` in [`navigator.credentials.get()`](#the-verifier-1). It still goes along with `configURL: "any"`.
 * **Issuers with an `id_assertion_endpoint`:** the request now has `federation=` instead of `type=`. The `vc_issuance_endpoint` isn't affected.
 
-### December 16, 2026: first version
+### December 15, 2026: first version
 
 The first version of this guide, for Chrome Canary from December 16, 2026, which has the `hvt+jwt` support.
